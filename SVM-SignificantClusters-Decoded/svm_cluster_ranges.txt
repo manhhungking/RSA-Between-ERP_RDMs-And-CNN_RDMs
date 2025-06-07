@@ -1,0 +1,14 @@
+PCA SVM 
+
+attended: 
+cluster 1 = 184-232ms
+cluster 2 = 256-300ms
+cluster 3 = 344-528ms
+
+distracted: 
+cluster 1 = 60-84ms
+cluster 2 = 188-220ms
+cluster 3 = 284-312ms
+cluster 4 = 364-416ms
+cluster 5 = 424-464ms
+cluster 6 = 500-536ms
