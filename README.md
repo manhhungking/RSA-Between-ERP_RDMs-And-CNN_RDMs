@@ -24,15 +24,17 @@ alignment between brain and model representations.
 ## 3. 📁 Repository Structure
 
 ```bash
+├── EEG_ERP (storing EEG files and ERP files. Contact us to get those files)
 ├── Figures (containing figures listed in our report)
 │   ├── Methodology
 │   └── RSA_results
 ├── Places365-RestNet18-Finetuned
 │   ├── places365 (cloned from https://github.com/CSAILVision/places365.git)
-│   ├── RSM_files (contatining .mat file storing CNN layers RSMs)
+│   ├── RSM_files (containing .mat file storing CNN layers RSMs)
 │   ├── scenes_all (containing 720 stimuli)
 │   └── scenes_all_6_categories (containing 720 stimuli divided into 6 categories)
 ├── RSA
+│   └── Individual_RSA_Results (containing RSA boxplots)
 ├── SVM-SignificantClusters-Decoded
 ├── CSE_Master_Thesis_Hung_Trinh.pdf (Master thesis report)
 └── README.md
@@ -49,15 +51,37 @@ To replicate this project, you need to do the following steps in order:
 
 ### Step 1: Preprocess EEG data
 
-To get our raw data, please contact us to get access to raw EEG files or ERP files.
+To get our raw data, please contact us to get access to raw EEG files or ERP files. In summary, there are few steps to preprocess EEG files to make them available for analysis:
+
+- Eye Blinks And Saccades Removal
+- Bandpass Filtering
+- Event Relabeling
+- Bin Assigning
+- Bin-Based Epochs Extraction
+- Artifact Epochs Detection
+- ERPs Calculation
 
 ### Step 2: Decode significant clusters from ERP data using support vector machine (SVM)
 
+- Run file [SVM_EEG_epoch 2.R](/SVM-SignificantClusters-Decoded/SVM_EEG_epochs%202.R) to get significant clusters.
+
 ### Step 3: Fine-tune Places365-RestNet18 model
+
+- Run steps 3, 4, 6 in file [Final_version_AG.ipynb](/Places365-RestNet18-Finetuned/Final_version_AG.ipynb)
 
 ### Step 4: Perform representational similarity analysis (RSA)
 
-## 5. 📬 Contact
+- Run file [RSA_Spearman_Individual_Realworld_Searchlight.m](/RSA/RSA_Spearman_Individual_Realworld_Searchlight.m). You will get [RSA_ttest_result.csv](/RSA/RSA_ttest_results.csv), which stores statistical values from one-sample t-tests:
+
+* tValue: the t-statistic for each condition (e.g., good vs. bad, attended vs. distracted).
+
+* pValue: the corresponding p-value (one-sided test, mean > 0).
+
+* significant: binary indicator of significance (1 = significant, 0 = not significant).
+
+## 5. 📬 Contact info
+
+** Note: ** To know more about each step and results, please read our full [report file](/CSE_Master_Thesis_Hung_Trinh.pdf)
 
 For questions or collaboration inquiries, feel free to reach out:
 
