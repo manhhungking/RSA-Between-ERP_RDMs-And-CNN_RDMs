@@ -1,2 +1,4 @@
 *.set
 *.erp
+*.mat
+*.pth.tar

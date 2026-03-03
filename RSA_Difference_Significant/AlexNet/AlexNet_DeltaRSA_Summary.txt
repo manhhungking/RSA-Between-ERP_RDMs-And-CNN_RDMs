@@ -1,0 +1,59 @@
+=================================================================
+DELTA RSA CLUSTER PERMUTATION TEST SUMMARY
+Model: AlexNet
+Analysis: Places365 vs ImageNet
+Test Type: ONE-SIDED (Testing if Places365 > ImageNet)
+=================================================================
+
+
+--- GOOD_ATTENDED ---
+Total clusters found: 18
+Significant clusters (p < 0.05): 0
+
+No significant clusters found.
+
+--- BAD_ATTENDED ---
+Total clusters found: 36
+Significant clusters (p < 0.05): 1
+
+Significant Clusters:
+  Cluster 1:
+    Layer: 6
+    Timepoints: 158 - 172
+    Size: 15 timepoints
+    Mass: 36.82
+    P-value: 0.0498
+
+
+--- GOOD_DISTRACTED ---
+Total clusters found: 9
+Significant clusters (p < 0.05): 0
+
+No significant clusters found.
+
+--- BAD_DISTRACTED ---
+Total clusters found: 24
+Significant clusters (p < 0.05): 3
+
+Significant Clusters:
+  Cluster 1:
+    Layer: 4
+    Timepoints: 41 - 57
+    Size: 17 timepoints
+    Mass: 57.99
+    P-value: 0.0064
+
+  Cluster 2:
+    Layer: 6
+    Timepoints: 47 - 71
+    Size: 25 timepoints
+    Mass: 58.95
+    P-value: 0.0056
+
+  Cluster 3:
+    Layer: 7
+    Timepoints: 47 - 71
+    Size: 25 timepoints
+    Mass: 69.49
+    P-value: 0.0020
+

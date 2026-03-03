@@ -1,0 +1,66 @@
+=================================================================
+CLUSTER-BASED PERMUTATION TEST SUMMARY (TIME-ONLY CLUSTERS)
+=================================================================
+
+Clustering approach: 1D time-only (each layer independent)
+Interpretation: Temporal windows where each layer correlates with brain activity
+
+Condition: good attended
+-----------------------------------------------------------------
+Total TIME-ONLY clusters found: 31
+Significant clusters: 10
+
+Significant cluster details:
+  Cluster #3 (Layer 1): mass=59.05, duration=21 timepoints, p=0.0200
+  Cluster #4 (Layer 2): mass=118.30, duration=47 timepoints, p=0.0015
+  Cluster #5 (Layer 2): mass=68.51, duration=27 timepoints, p=0.0125
+  Cluster #12 (Layer 3): mass=168.44, duration=55 timepoints, p=0.0001
+  Cluster #13 (Layer 3): mass=82.53, duration=27 timepoints, p=0.0074
+  Cluster #16 (Layer 4): mass=299.53, duration=89 timepoints, p=0.0001
+  Cluster #21 (Layer 5): mass=172.69, duration=43 timepoints, p=0.0001
+  Cluster #23 (Layer 5): mass=58.47, duration=24 timepoints, p=0.0210
+  Cluster #25 (Layer 6): mass=339.66, duration=98 timepoints, p=0.0001
+  Cluster #28 (Layer 7): mass=329.71, duration=98 timepoints, p=0.0001
+
+Condition: bad attended
+-----------------------------------------------------------------
+Total TIME-ONLY clusters found: 52
+Significant clusters: 1
+
+Significant cluster details:
+  Cluster #3 (Layer 2): mass=48.26, duration=20 timepoints, p=0.0287
+
+Condition: good distracted
+-----------------------------------------------------------------
+Total TIME-ONLY clusters found: 46
+Significant clusters: 11
+
+Significant cluster details:
+  Cluster #7 (Layer 2): mass=49.68, duration=15 timepoints, p=0.0303
+  Cluster #9 (Layer 2): mass=44.52, duration=14 timepoints, p=0.0405
+  Cluster #13 (Layer 2): mass=64.12, duration=23 timepoints, p=0.0121
+  Cluster #17 (Layer 3): mass=69.12, duration=21 timepoints, p=0.0099
+  Cluster #21 (Layer 3): mass=105.49, duration=45 timepoints, p=0.0016
+  Cluster #22 (Layer 4): mass=61.24, duration=18 timepoints, p=0.0152
+  Cluster #25 (Layer 4): mass=118.98, duration=41 timepoints, p=0.0006
+  Cluster #27 (Layer 5): mass=94.24, duration=29 timepoints, p=0.0027
+  Cluster #31 (Layer 5): mass=58.77, duration=22 timepoints, p=0.0179
+  Cluster #32 (Layer 6): mass=80.65, duration=28 timepoints, p=0.0056
+  Cluster #39 (Layer 7): mass=92.17, duration=29 timepoints, p=0.0029
+
+Condition: bad distracted
+-----------------------------------------------------------------
+Total TIME-ONLY clusters found: 57
+Significant clusters: 9
+
+Significant cluster details:
+  Cluster #4 (Layer 2): mass=60.18, duration=17 timepoints, p=0.0105
+  Cluster #5 (Layer 2): mass=50.95, duration=19 timepoints, p=0.0187
+  Cluster #11 (Layer 3): mass=121.88, duration=35 timepoints, p=0.0002
+  Cluster #16 (Layer 4): mass=134.67, duration=39 timepoints, p=0.0001
+  Cluster #26 (Layer 5): mass=123.76, duration=39 timepoints, p=0.0002
+  Cluster #39 (Layer 6): mass=134.04, duration=39 timepoints, p=0.0001
+  Cluster #44 (Layer 6): mass=70.14, duration=27 timepoints, p=0.0053
+  Cluster #50 (Layer 7): mass=135.33, duration=39 timepoints, p=0.0001
+  Cluster #55 (Layer 7): mass=69.92, duration=27 timepoints, p=0.0053
+

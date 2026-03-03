@@ -1,0 +1,154 @@
+=================================================================
+CLUSTER-BASED PERMUTATION TEST SUMMARY (SLIDING WINDOW)
+ResNet50-ImageNet Analysis
+=================================================================
+
+Window approach: 12ms windows, 4ms step
+Total windows: 173 (covering -96-592 ms)
+Clustering: Time-only (each layer independent)
+
+Condition: good attended
+-----------------------------------------------------------------
+Total clusters found: 185
+Significant clusters: 34
+
+Significant cluster details:
+  Cluster #7 (Layer 2): mass=125.57, duration=45 windows (56-232 ms), p=0.0033
+  Cluster #10 (Layer 3): mass=99.35, duration=37 windows (84-228 ms), p=0.0140
+  Cluster #42 (Layer 13): mass=119.39, duration=40 windows (64-220 ms), p=0.0050
+  Cluster #44 (Layer 14): mass=107.58, duration=40 windows (84-240 ms), p=0.0091
+  Cluster #57 (Layer 17): mass=141.97, duration=41 windows (72-232 ms), p=0.0014
+  Cluster #62 (Layer 19): mass=126.31, duration=39 windows (72-224 ms), p=0.0031
+  Cluster #74 (Layer 24): mass=317.13, duration=103 windows (60-468 ms), p=0.0001
+  Cluster #80 (Layer 26): mass=175.58, duration=45 windows (64-240 ms), p=0.0003
+  Cluster #85 (Layer 27): mass=177.25, duration=54 windows (72-284 ms), p=0.0003
+  Cluster #86 (Layer 27): mass=72.53, duration=29 windows (300-412 ms), p=0.0458
+  Cluster #91 (Layer 28): mass=146.83, duration=45 windows (64-240 ms), p=0.0012
+  Cluster #93 (Layer 28): mass=101.88, duration=41 windows (304-464 ms), p=0.0127
+  Cluster #94 (Layer 29): mass=151.62, duration=44 windows (64-236 ms), p=0.0009
+  Cluster #98 (Layer 30): mass=124.81, duration=41 windows (76-236 ms), p=0.0037
+  Cluster #100 (Layer 32): mass=151.85, duration=45 windows (64-240 ms), p=0.0009
+  Cluster #107 (Layer 33): mass=119.47, duration=42 windows (72-236 ms), p=0.0050
+  Cluster #111 (Layer 34): mass=115.17, duration=44 windows (60-232 ms), p=0.0058
+  Cluster #115 (Layer 35): mass=196.08, duration=57 windows (64-288 ms), p=0.0001
+  Cluster #118 (Layer 36): mass=133.34, duration=46 windows (56-236 ms), p=0.0018
+  Cluster #123 (Layer 37): mass=137.15, duration=43 windows (76-244 ms), p=0.0016
+  Cluster #130 (Layer 38): mass=295.25, duration=90 windows (60-416 ms), p=0.0001
+  Cluster #133 (Layer 39): mass=326.14, duration=99 windows (76-468 ms), p=0.0001
+  Cluster #137 (Layer 40): mass=152.39, duration=45 windows (64-240 ms), p=0.0009
+  Cluster #144 (Layer 41): mass=157.89, duration=44 windows (60-232 ms), p=0.0007
+  Cluster #150 (Layer 42): mass=348.92, duration=101 windows (76-476 ms), p=0.0001
+  Cluster #154 (Layer 43): mass=154.98, duration=46 windows (56-236 ms), p=0.0008
+  Cluster #159 (Layer 44): mass=179.08, duration=47 windows (60-244 ms), p=0.0003
+  Cluster #160 (Layer 44): mass=109.08, duration=42 windows (252-416 ms), p=0.0080
+  Cluster #162 (Layer 45): mass=395.26, duration=111 windows (72-512 ms), p=0.0001
+  Cluster #165 (Layer 46): mass=167.25, duration=47 windows (56-240 ms), p=0.0005
+  Cluster #166 (Layer 46): mass=74.02, duration=32 windows (256-380 ms), p=0.0439
+  Cluster #173 (Layer 47): mass=134.42, duration=38 windows (88-236 ms), p=0.0017
+  Cluster #174 (Layer 47): mass=106.21, duration=40 windows (260-416 ms), p=0.0099
+  Cluster #176 (Layer 48): mass=155.74, duration=49 windows (96-288 ms), p=0.0008
+
+Condition: bad attended
+-----------------------------------------------------------------
+Total clusters found: 148
+Significant clusters: 1
+
+Significant cluster details:
+  Cluster #134 (Layer 46): mass=89.59, duration=39 windows (200-352 ms), p=0.0194
+
+Condition: good distracted
+-----------------------------------------------------------------
+Total clusters found: 193
+Significant clusters: 54
+
+Significant cluster details:
+  Cluster #4 (Layer 1): mass=86.86, duration=35 windows (372-508 ms), p=0.0214
+  Cluster #8 (Layer 2): mass=104.46, duration=36 windows (376-516 ms), p=0.0103
+  Cluster #16 (Layer 3): mass=105.23, duration=37 windows (372-516 ms), p=0.0098
+  Cluster #21 (Layer 4): mass=87.45, duration=34 windows (372-504 ms), p=0.0207
+  Cluster #28 (Layer 7): mass=103.45, duration=31 windows (88-208 ms), p=0.0106
+  Cluster #31 (Layer 7): mass=122.14, duration=37 windows (376-520 ms), p=0.0044
+  Cluster #49 (Layer 13): mass=78.03, duration=31 windows (412-532 ms), p=0.0317
+  Cluster #58 (Layer 15): mass=81.66, duration=35 windows (352-488 ms), p=0.0267
+  Cluster #69 (Layer 18): mass=97.88, duration=30 windows (92-208 ms), p=0.0131
+  Cluster #73 (Layer 18): mass=96.21, duration=33 windows (400-528 ms), p=0.0141
+  Cluster #75 (Layer 19): mass=94.72, duration=30 windows (80-196 ms), p=0.0156
+  Cluster #91 (Layer 21): mass=72.46, duration=27 windows (408-512 ms), p=0.0405
+  Cluster #96 (Layer 23): mass=72.13, duration=24 windows (100-192 ms), p=0.0414
+  Cluster #100 (Layer 24): mass=145.84, duration=47 windows (88-272 ms), p=0.0013
+  Cluster #101 (Layer 24): mass=97.58, duration=40 windows (376-532 ms), p=0.0134
+  Cluster #103 (Layer 25): mass=100.67, duration=29 windows (96-208 ms), p=0.0114
+  Cluster #107 (Layer 25): mass=100.97, duration=33 windows (404-532 ms), p=0.0113
+  Cluster #108 (Layer 26): mass=93.09, duration=31 windows (80-200 ms), p=0.0164
+  Cluster #113 (Layer 27): mass=101.50, duration=30 windows (88-204 ms), p=0.0112
+  Cluster #115 (Layer 27): mass=122.25, duration=42 windows (368-532 ms), p=0.0044
+  Cluster #117 (Layer 28): mass=99.97, duration=30 windows (92-208 ms), p=0.0120
+  Cluster #120 (Layer 28): mass=124.24, duration=41 windows (372-532 ms), p=0.0038
+  Cluster #122 (Layer 29): mass=88.44, duration=29 windows (92-204 ms), p=0.0198
+  Cluster #125 (Layer 30): mass=95.15, duration=30 windows (92-208 ms), p=0.0150
+  Cluster #131 (Layer 31): mass=148.73, duration=46 windows (92-272 ms), p=0.0011
+  Cluster #132 (Layer 31): mass=99.14, duration=37 windows (380-524 ms), p=0.0126
+  Cluster #134 (Layer 32): mass=113.97, duration=34 windows (80-212 ms), p=0.0060
+  Cluster #136 (Layer 32): mass=106.91, duration=40 windows (372-528 ms), p=0.0090
+  Cluster #137 (Layer 33): mass=169.82, duration=51 windows (80-280 ms), p=0.0004
+  Cluster #138 (Layer 33): mass=100.93, duration=39 windows (372-524 ms), p=0.0113
+  Cluster #140 (Layer 34): mass=104.20, duration=33 windows (80-208 ms), p=0.0104
+  Cluster #142 (Layer 34): mass=99.95, duration=39 windows (376-528 ms), p=0.0120
+  Cluster #143 (Layer 35): mass=98.91, duration=31 windows (84-204 ms), p=0.0126
+  Cluster #148 (Layer 36): mass=160.95, duration=50 windows (88-284 ms), p=0.0006
+  Cluster #150 (Layer 36): mass=107.42, duration=38 windows (372-520 ms), p=0.0087
+  Cluster #156 (Layer 38): mass=101.70, duration=30 windows (88-204 ms), p=0.0111
+  Cluster #158 (Layer 38): mass=99.62, duration=37 windows (376-520 ms), p=0.0122
+  Cluster #159 (Layer 39): mass=127.90, duration=42 windows (92-256 ms), p=0.0035
+  Cluster #160 (Layer 39): mass=94.66, duration=37 windows (372-516 ms), p=0.0156
+  Cluster #162 (Layer 40): mass=132.29, duration=42 windows (92-256 ms), p=0.0026
+  Cluster #163 (Layer 40): mass=94.17, duration=37 windows (376-520 ms), p=0.0157
+  Cluster #164 (Layer 41): mass=92.33, duration=27 windows (92-196 ms), p=0.0171
+  Cluster #167 (Layer 41): mass=71.75, duration=28 windows (404-512 ms), p=0.0421
+  Cluster #168 (Layer 42): mass=87.69, duration=28 windows (92-200 ms), p=0.0203
+  Cluster #173 (Layer 43): mass=145.15, duration=44 windows (96-268 ms), p=0.0013
+  Cluster #175 (Layer 43): mass=74.98, duration=29 windows (404-516 ms), p=0.0358
+  Cluster #176 (Layer 44): mass=108.22, duration=31 windows (92-212 ms), p=0.0084
+  Cluster #178 (Layer 44): mass=97.69, duration=37 windows (376-520 ms), p=0.0133
+  Cluster #179 (Layer 45): mass=83.78, duration=28 windows (96-204 ms), p=0.0243
+  Cluster #184 (Layer 46): mass=139.13, duration=44 windows (92-264 ms), p=0.0016
+  Cluster #185 (Layer 46): mass=86.53, duration=33 windows (388-516 ms), p=0.0214
+  Cluster #186 (Layer 47): mass=139.93, duration=44 windows (92-264 ms), p=0.0015
+  Cluster #190 (Layer 48): mass=70.10, duration=26 windows (100-200 ms), p=0.0456
+  Cluster #192 (Layer 49): mass=125.36, duration=41 windows (104-264 ms), p=0.0038
+
+Condition: bad distracted
+-----------------------------------------------------------------
+Total clusters found: 327
+Significant clusters: 28
+
+Significant cluster details:
+  Cluster #42 (Layer 12): mass=96.21, duration=28 windows (88-196 ms), p=0.0087
+  Cluster #49 (Layer 13): mass=108.68, duration=30 windows (92-208 ms), p=0.0045
+  Cluster #65 (Layer 17): mass=90.53, duration=27 windows (88-192 ms), p=0.0127
+  Cluster #70 (Layer 18): mass=87.62, duration=30 windows (96-212 ms), p=0.0147
+  Cluster #79 (Layer 19): mass=90.91, duration=29 windows (88-200 ms), p=0.0123
+  Cluster #113 (Layer 24): mass=132.23, duration=37 windows (92-236 ms), p=0.0016
+  Cluster #123 (Layer 25): mass=110.50, duration=36 windows (96-236 ms), p=0.0036
+  Cluster #131 (Layer 26): mass=97.12, duration=29 windows (88-200 ms), p=0.0085
+  Cluster #137 (Layer 27): mass=104.47, duration=30 windows (88-204 ms), p=0.0058
+  Cluster #148 (Layer 28): mass=126.05, duration=37 windows (88-232 ms), p=0.0021
+  Cluster #154 (Layer 29): mass=81.21, duration=28 windows (92-200 ms), p=0.0202
+  Cluster #162 (Layer 30): mass=80.89, duration=29 windows (92-204 ms), p=0.0207
+  Cluster #173 (Layer 31): mass=122.75, duration=39 windows (88-240 ms), p=0.0025
+  Cluster #186 (Layer 32): mass=109.35, duration=37 windows (92-236 ms), p=0.0041
+  Cluster #196 (Layer 33): mass=95.78, duration=31 windows (88-208 ms), p=0.0088
+  Cluster #205 (Layer 34): mass=116.54, duration=37 windows (92-236 ms), p=0.0030
+  Cluster #213 (Layer 35): mass=111.68, duration=38 windows (88-236 ms), p=0.0034
+  Cluster #222 (Layer 36): mass=132.71, duration=38 windows (88-236 ms), p=0.0016
+  Cluster #237 (Layer 38): mass=98.49, duration=31 windows (88-208 ms), p=0.0077
+  Cluster #246 (Layer 39): mass=128.43, duration=39 windows (88-240 ms), p=0.0021
+  Cluster #254 (Layer 40): mass=108.83, duration=31 windows (88-208 ms), p=0.0045
+  Cluster #263 (Layer 41): mass=112.13, duration=29 windows (92-204 ms), p=0.0034
+  Cluster #268 (Layer 42): mass=126.86, duration=38 windows (88-236 ms), p=0.0021
+  Cluster #278 (Layer 43): mass=107.25, duration=36 windows (96-236 ms), p=0.0048
+  Cluster #286 (Layer 44): mass=95.34, duration=29 windows (92-204 ms), p=0.0091
+  Cluster #297 (Layer 45): mass=78.72, duration=29 windows (92-204 ms), p=0.0234
+  Cluster #306 (Layer 46): mass=113.18, duration=37 windows (92-236 ms), p=0.0033
+  Cluster #324 (Layer 49): mass=93.36, duration=35 windows (96-232 ms), p=0.0101
+

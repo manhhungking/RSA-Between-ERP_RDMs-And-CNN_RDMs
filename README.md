@@ -1,88 +1,399 @@
 # RSA-Between-ERP_RSMs-And-Places365CNN-Activations
 
-This repository contains the code, data processing pipeline, and analyses for my Master's thesis:  
-**“Exploring the Shared Representations Between CNNs and ERP Responses to Natural Scenes”**
+This repository contains the analysis workflow used in the IEEE Access paper:
 
-## 1. 🧠 Overview
+**“Correspondences Between EEG Responses and CNN Layers in Visual Scene Perception: Effects of Attention and Representativeness”**
 
-Understanding how the human brain processes natural scenes is a fundamental question within cognitive neuroscience. Numerous studies have used Representational Similarity Analysis (RSA) to compare deep neural network activations with fMRI and MEG signals, showing hierarchical correspondences in visual processing. However, while relatively few studies have applied RSA between convolutional neural network (CNN) activations and EEG data, to our knowledge, our work is the first to apply this methodology to examine attentional state and stimulus representativeness influence this alignment during natural scene perception. In this thesis, a fine-tuned ResNet18-Places365 model achieving 90.97% scene classification accuracy served as the computational basis for extracting image similarity structures. EEG data were preprocessed and averaged into event-related potentials (ERPs), which were used to construct Representational Similarity Matrices (RSMs) for comparison with model layers. Additionally, an analysis using a support vector machine (SVM) identified significant ERP clusters differentiating good and bad stimuli. RSA results revealed that mid-to-late CNN layers correlated significantly with EEG responses, particularly around 256–312 ms post-stimulus, under both attention conditions. Notably, good exemplars showed a consistent alignment with deeper CNN layers, while bad exemplars under the attention condition elicited stronger neural-model correspondence in mid-level layers. These findings support the interpretation of the N300 as reflecting mid-to-high-level perceptual processes and demonstrate that meaningful brain-CNN alignment persists even during distraction.
+Main paper file in this repo: [IEEE_Access_EEG_CNN_corresponding.pdf](IEEE_Access_EEG_CNN_corresponding.pdf)
 
-- **Goal:** To investigate whether CNN representations align with EEG signals during natural scene viewing, and how this alignment is modulated by:
-  - Image representativeness (good vs. bad exemplars)
-  - Attentional state (attended vs. distracted)
-- **Methods:** EEG recording, RSA, CNN feature extraction (Places365), SVM classification
-- **Focus ERP component:** N300
+---
 
-## 2. Pipeline
+## 1) What this project does
 
-The analysis pipeline used to compare human EEG responses with DNN representations using RSA. A total of 720 real-world scene images were shown to participants while EEG data were recorded under
-attended and distracted conditions. Significant EEG clusters were identified using SVM classification, and RSMs were computed for each cluster. The same images were passed through a fine-tuned DNN, and RSMs were computed at a total of 17 layers. Spearman correlation was then used to compare EEG-based and DNN-based RSMs, separately for good and bad exemplars, yielding RSA scores that quantify the
-alignment between brain and model representations.
+This project compares representational structure in:
 
-![Project pipeline](/Figures/Methodology/Pipeline.png)
+1. **EEG/ERP data** (human brain responses), and
+2. **CNN layer activations** (computational model responses)
 
-## 3. 📁 Repository Structure
+using **Representational Similarity Analysis (RSA)** over time.
 
-```bash
-├── EEG_ERP (storing EEG files and ERP files. Contact us to get those files)
-├── Figures (containing figures listed in our report)
-│   ├── Methodology
-│   └── RSA_results
-├── Places365-RestNet18-Finetuned
-│   ├── places365 (cloned from https://github.com/CSAILVision/places365.git)
-│   ├── RSM_files (containing .mat file storing CNN layers RSMs)
-│   ├── scenes_all (containing 720 stimuli)
-│   └── scenes_all_6_categories (containing 720 stimuli divided into 6 categories)
-├── RSA
-│   └── Individual_RSA_Results (containing RSA boxplots)
-├── SVM-SignificantClusters-Decoded
-├── CSE_Master_Thesis_Hung_Trinh.pdf (Master thesis report)
-└── README.md
+The analysis is performed separately for four conditions:
+
+- good attended
+- bad attended
+- good distracted
+- bad distracted
+
+and across multiple CNN architectures and pretraining types:
+
+- AlexNet (Places365 vs ImageNet)
+- ResNet18 (Places365 vs ImageNet)
+- ResNet50 (Places365 vs ImageNet)
+
+---
+
+## 2) Paper-level workflow (conceptual)
+
+From the paper and code, the end-to-end methodology is:
+
+1. Prepare ERP data per participant.
+2. Fine-tune CNNs on the 6-class scene dataset.
+3. Extract per-layer CNN embeddings for all 720 images.
+4. Build CNN RSMs (Spearman similarity among images) and save layer-wise `.mat` files.
+5. For each ERP timepoint (−100 to 596 ms, 4 ms step), build ERP RSMs.
+6. For each condition and layer, correlate ERP RSM vs CNN RSM (Spearman) at participant level.
+7. Run group statistics across participants:
+  - point-wise one-sample t-test + FDR correction
+  - cluster-based permutation test (time-only clusters, 10,000 permutations)
+8. Compare Places365 vs ImageNet using Delta RSA analysis.
+
+Pipeline figure: [Figures/Methodology/Pipeline.png](Figures/Methodology/Pipeline.png)
+
+---
+
+## 3) Repository structure (current)
+
+```text
+.
+├── IEEE_Access_EEG_CNN_corresponding.pdf
+├── README.md
+├── Figures/
+│   └── Methodology/
+├── Model_FineTuning/
+│   ├── AlexNet-ImageNet.ipynb
+│   ├── AlexNet-Places365.ipynb
+│   ├── ResNet18-ImageNet.ipynb
+│   ├── ResNet18-Places365.ipynb
+│   ├── ResNet50-ImageNet.ipynb
+│   ├── ResNet50-Places365.ipynb
+│   └── ... (other architecture notebooks)
+├── RSA_scripts/
+│   ├── AlexNet-ImageNet/
+│   ├── AlexNet-Places365/
+│   ├── ResNet18-ImageNet/
+│   ├── ResNet18-Places365/
+│   ├── ResNet50-ImageNet/
+│   └── ResNet50-Places365/
+├── RSA_Outputs/
+│   ├── AlexNet-ImageNet/
+│   ├── AlexNet-Places365/
+│   ├── ResNet18-ImageNet/
+│   ├── ResNet18-Places365/
+│   ├── ResNet50-ImageNet/
+│   └── ResNet50-Places365/
+└── RSA_Difference_Significant/
+   ├── Delta_RSA_Analysis.ipynb
+   ├── AlexNet/
+   ├── ResNet18/
+   └── ResNet50/
 ```
 
-## 4. Project usage
+---
 
-To replicate this project, you need to do the following steps in order:
+## 4) Data and software prerequisites
 
-- Preprocess EEG data
-- SVM to decode significant clusters from ERP
-- Fine-tune Places365-RestNet18 model
-- Perform representational similarity analysis (RSA)
+## 4.1 Required data (not fully tracked in Git)
 
-### Step 1: Preprocess EEG data
+You need the following local datasets/files:
 
-To get our raw data, please contact us to get access to raw EEG files or ERP files. In summary, there are few steps to preprocess EEG files to make them available for analysis:
+1. **ERP files** for participants 6–39, named like `S6.erp ... S39.erp`
+2. **720 stimulus images** in naming format used by notebooks (`1a.jpg ... 360a.jpg, 1b.jpg ... 360b.jpg`)
+3. **CNN RSM directories** generated by notebooks (layer `.mat` files)
 
-- Eye Blinks And Saccades Removal
-- Bandpass Filtering
-- Event Relabeling
-- Bin Assigning
-- Bin-Based Epochs Extraction
-- Artifact Epochs Detection
-- ERPs Calculation
+Important: `.erp`, `.mat`, and model weights (`.pth.tar`) are ignored in Git by [`.gitignore`](.gitignore).
 
-### Step 2: Decode significant clusters from ERP data using support vector machine (SVM)
+## 4.2 MATLAB requirements
 
-- Run file [SVM_EEG_epoch 2.R](/SVM-SignificantClusters-Decoded/SVM_EEG_epochs%202.R) to get significant clusters.
+- MATLAB
+- EEGLAB
+- ERPLAB (`pop_loaderp` must be available)
+- Parallel Computing Toolbox (optional but used by scripts)
 
-### Step 3: Fine-tune Places365-RestNet18 model
+## 4.3 Python requirements (for notebooks)
 
-- Run steps 3, 4, 6 in file [Final_version_AG.ipynb](/Places365-RestNet18-Finetuned/Final_version_AG.ipynb)
+- Python + Jupyter
+- PyTorch / torchvision
+- numpy, scipy, pandas, scikit-learn, matplotlib, seaborn, tqdm, pillow
+- torchinfo (for model summary)
 
-### Step 4: Perform representational similarity analysis (RSA)
+---
 
-- Run file [RSA_Spearman_Individual_Realworld_Searchlight.m](/RSA/RSA_Spearman_Individual_Realworld_Searchlight.m). You will get [RSA_ttest_result.csv](/RSA/RSA_ttest_results.csv), which stores statistical values from one-sample t-tests:
+## 5) Step-by-step: run the full workflow
 
-* tValue: the t-statistic for each condition (e.g., good vs. bad, attended vs. distracted).
+This section is intentionally detailed.
 
-* pValue: the corresponding p-value (one-sided test, mean > 0).
+### Step 0 — Decide your model + pretraining pair
 
-* significant: binary indicator of significance (1 = significant, 0 = not significant).
+Take turn select each of:
 
-## 5. 📬 Contact info
+- AlexNet-Places365
+- AlexNet-ImageNet
+- ResNet18-Places365
+- ResNet18-ImageNet
+- ResNet50-Places365
+- ResNet50-ImageNet
 
-** Note: ** To know more about each step and results, please read our full [report file](/CSE_Master_Thesis_Hung_Trinh.pdf)
+You will run:
 
-For questions or collaboration inquiries, feel free to reach out:
+1. the corresponding notebook in [Model_FineTuning](Model_FineTuning)
+2. the corresponding MATLAB scripts in [RSA_scripts](RSA_scripts)
 
-- Gmail: trinhmanhhung009@gmail.com
+---
+
+### Step 1 — Preprocess EEG dataset 
+
+Before any RSA, preprocess EEG to ERP and export participant ERP files.
+
+Core preprocessing stages (from experiment pipeline):
+
+1. Eye blink / saccade artifact removal.
+2. Band-pass filtering.
+3. Event relabeling.
+4. Bin assignment.
+5. Epoch extraction.
+6. Bad-epoch/artifact rejection.
+7. ERP averaging.
+
+Expected output for RSA scripts:
+
+- ERP files for participants 6–39, named `S6.erp ... S39.erp`
+- Bin mapping compatible with 4 conditions used in MATLAB scripts.
+
+Main formulas used in preprocessing/normalization:
+
+- Channel-wise z-score (if enabled in scripts):
+  $$z = \frac{x - \mu}{\sigma}$$
+- ERP timepoint matrix (channels × trials/bins) is converted to an ERP RSM using Spearman correlation:
+  $$\mathrm{RSM}^{ERP}_{ij}(t) = \rho_S\big(\mathbf{e}_i(t),\mathbf{e}_j(t)\big)$$
+
+---
+
+### Step 2 — Fine-tune model and create CNN layer RSMs (Notebook)
+
+Example notebook: [Model_FineTuning/ResNet50-Places365.ipynb](Model_FineTuning/ResNet50-Places365.ipynb)
+
+The model notebooks follow this structure:
+
+1. **Load pretrained backbone** (Places365/ImageNet version).
+2. **Replace classifier head** to 6 classes.
+3. **Compute dataset normalization statistics** (mean/std).
+4. **Build stratified split** (80/10/10 train/val/test) and save split indices (`dataset_split_indices.pkl`).
+5. **Train with early stopping** and save best checkpoint (`*.pth.tar`).
+6. **Evaluate** (accuracy, precision, recall, F1, confusion matrix).
+7. **Extract layer activations** for all 720 images using forward hooks.
+8. **Compute RSM for each layer** with Spearman correlation.
+9. **Save per-layer RSMs to `.mat` files** in `RSM_files/<Model-Dataset>/`.
+
+For ResNet50, layer list includes conv blocks from `conv1` through `layer4.*` and `fc` (saved with dots replaced by underscores in filenames).
+
+Training/early-stopping details in the six main notebooks used for RSA:
+
+| Model notebook | Max epochs (`num_epochs`) | Early stopping patience |
+|---|---:|---:|
+| AlexNet-Places365 | 20 | 5 |
+| AlexNet-ImageNet | 20 | 5 |
+| ResNet18-Places365 | 20 | 5 |
+| ResNet18-ImageNet | 20 | 5 |
+| ResNet50-Places365 | 20 | 5 |
+| ResNet50-ImageNet | 20 | 5 |
+
+Interpretation:
+
+- Training runs **up to 20 epochs**.
+- It stops early if validation loss does not improve for `patience` consecutive epochs.
+
+Main formulas used in this step:
+
+- Cross-entropy loss:
+  $$\mathcal{L}_{CE} = -\sum_{c=1}^{C} y_c \log \hat{p}_c$$
+- Softmax for class probability:
+  $$\hat{p}_c = \frac{e^{z_c}}{\sum_{k=1}^{C} e^{z_k}}$$
+- CNN layer RSM for image embeddings:
+  $$\mathrm{RSM}^{CNN}_{ij}(l) = \rho_S\big(\mathbf{f}_i^{(l)},\mathbf{f}_j^{(l)}\big)$$
+
+---
+
+### Step 3 — Run time-course RSA with FDR correction (MATLAB)
+
+Run one FDR script from [RSA_scripts](RSA_scripts):
+
+- [RSA_scripts/AlexNet-Places365/RSA_AlexNet_Places365_FDR.m](RSA_scripts/AlexNet-Places365/RSA_AlexNet_Places365_FDR.m)
+- [RSA_scripts/AlexNet-ImageNet/RSA_AlexNet_ImageNet_FDR.m](RSA_scripts/AlexNet-ImageNet/RSA_AlexNet_ImageNet_FDR.m)
+- [RSA_scripts/ResNet18-Places365/RSA_ResNet18_Places365_FDR.m](RSA_scripts/ResNet18-Places365/RSA_ResNet18_Places365_FDR.m)
+- [RSA_scripts/ResNet18-ImageNet/RSA_ResNet18_ImageNet_FDR.m](RSA_scripts/ResNet18-ImageNet/RSA_ResNet18_ImageNet_FDR.m)
+- [RSA_scripts/ResNet50-Places365/RSA_ResNet50_Places365_Parallel_FDR.m](RSA_scripts/ResNet50-Places365/RSA_ResNet50_Places365_Parallel_FDR.m)
+- [RSA_scripts/ResNet50-ImageNet/RSA_ResNet50_ImageNet_FDR.m](RSA_scripts/ResNet50-ImageNet/RSA_ResNet50_ImageNet_FDR.m)
+
+What each FDR script does internally:
+
+1. Initialize EEGLAB/ERPLAB.
+2. Load all CNN layer RSM `.mat` files into memory.
+3. Define time axis: `-100:4:596` ms (175 timepoints).
+4. For each participant (6–39), each condition, each layer, each timepoint:
+  - Compute ERP RSM at that timepoint from selected channels (4:29).
+  - Extract condition-specific ERP and CNN sub-RSMs by bin mapping.
+  - Vectorize lower-triangle entries.
+  - Compute participant-level Spearman rho.
+5. Assemble `timecourse_RSA` with shape:
+  - participants × layers × conditions × timepoints.
+6. Run one-sample t-tests across participants.
+7. Apply FDR correction (Benjamini-Yekutieli style in script comments/output).
+8. Save outputs (`.mat`, `.csv`, and summary figure).
+
+Caching behavior:
+
+- Scripts save/load `RSA_timecourse_data_cache_*.mat`.
+- If cache exists, RSA recomputation can be skipped.
+
+Typical output files (per model folder in [RSA_Outputs](RSA_Outputs)):
+
+- `timecourse_RSA_results.mat`
+- `RSA_timecourse_ttest_results.csv`
+- `timecourse_RSA_all_conditions.png`
+
+Main formulas used in this step:
+
+- Lower-triangle vectorization (exclude diagonal):
+  $$\mathbf{v}^{ERP}_{p,c,t} = \mathrm{vec}_{\triangle}\big(\mathrm{RSM}^{ERP}_{p,c,t}\big), \quad
+  \mathbf{v}^{CNN}_{c,l} = \mathrm{vec}_{\triangle}\big(\mathrm{RSM}^{CNN}_{c,l}\big)$$
+- Participant-level RSA correlation:
+  $$\rho_{p,c,l,t} = \rho_S\big(\mathbf{v}^{ERP}_{p,c,t},\mathbf{v}^{CNN}_{c,l}\big)$$
+- One-sample t-test across participants:
+  $$t_{c,l,t} = \frac{\bar{\rho}_{c,l,t}}{s_{c,l,t}/\sqrt{N}}$$
+- FDR adjusted p-values (notation):
+  $$p^{FDR}_{c,l,t} = \mathrm{FDRAdjust}(p_{c,l,t})$$
+
+---
+
+### Step 4 — Run cluster-based permutation test (MATLAB, time-only)
+
+Run one cluster script from [RSA_scripts](RSA_scripts):
+
+- [RSA_scripts/AlexNet-Places365/RSA_AlexNet_Places365_ClusterPermutation_TimeOnly.m](RSA_scripts/AlexNet-Places365/RSA_AlexNet_Places365_ClusterPermutation_TimeOnly.m)
+- [RSA_scripts/AlexNet-ImageNet/RSA_AlexNet_ImageNet_ClusterPermutation_TimeOnly.m](RSA_scripts/AlexNet-ImageNet/RSA_AlexNet_ImageNet_ClusterPermutation_TimeOnly.m)
+- [RSA_scripts/ResNet18-Places365/RSA_ResNet18_Places365_ClusterPermutation_TimeOnly.m](RSA_scripts/ResNet18-Places365/RSA_ResNet18_Places365_ClusterPermutation_TimeOnly.m)
+- [RSA_scripts/ResNet18-ImageNet/RSA_ResNet18_ImageNet_ClusterPermutation_TimeOnly.m](RSA_scripts/ResNet18-ImageNet/RSA_ResNet18_ImageNet_ClusterPermutation_TimeOnly.m)
+- [RSA_scripts/ResNet50-Places365/RSA_ResNet50_Places365_ClusterPermutation_TimeOnly.m](RSA_scripts/ResNet50-Places365/RSA_ResNet50_Places365_ClusterPermutation_TimeOnly.m)
+- [RSA_scripts/ResNet50-ImageNet/RSA_ResNet50_ImageNet_ClusterPermutation_TimeOnly.m](RSA_scripts/ResNet50-ImageNet/RSA_ResNet50_ImageNet_ClusterPermutation_TimeOnly.m)
+
+What these scripts do:
+
+1. Load (or compute) `timecourse_RSA`.
+2. Compute observed t-map (layer × timepoint).
+3. Threshold using uncorrected cluster-forming alpha.
+4. Form **time-only clusters** within each layer (no cross-layer clustering).
+5. Run sign-flip permutations (`NUM_PERMUTATIONS = 10000`).
+6. Build null distribution from maximum cluster mass.
+7. Compute cluster-level p-values.
+8. Save cluster result `.mat`, summary `.txt`, and combined figure.
+
+Typical output files:
+
+- `cluster_permutation_results.mat`
+- `cluster_permutation_summary_timeonly.txt`
+- `cluster_permutation_combined_timeonly.png`
+
+Main formulas used in this step:
+
+- Cluster mass (time-only cluster within one layer):
+  $$M_k = \sum_{(l,t)\in C_k} t_{l,t}^{+}$$
+  where $t^{+}=\max(t,0)$ in the one-sided positive test.
+- Sign-flip permutation (participant dimension):
+  $$\rho^{*(b)}_{p,l,t} = s_p^{(b)}\rho_{p,l,t}, \quad s_p^{(b)}\in\{-1,+1\}$$
+- Monte Carlo cluster p-value (with +1 correction):
+  $$p_k = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\{M_{\max}^{*(b)} \ge M_k\}}{B+1}$$
+
+---
+
+### Step 5 — Compare Places365 vs ImageNet (Delta RSA notebook)
+
+Open [RSA_Difference_Significant/Delta_RSA_Analysis.ipynb](RSA_Difference_Significant/Delta_RSA_Analysis.ipynb)
+
+This notebook:
+
+1. Loads both `timecourse_RSA_results.mat` files (Places365 and ImageNet).
+2. Computes `ΔRSA = RSA_Places365 - RSA_ImageNet`.
+3. Runs 1D temporal cluster permutation (per layer).
+4. Produces model-specific outputs in [RSA_Difference_Significant](RSA_Difference_Significant).
+
+Main formulas used in Delta RSA notebook:
+
+- Per-participant delta RSA:
+  $$\Delta\rho_{p,c,l,t} = \rho^{Places365}_{p,c,l,t} - \rho^{ImageNet}_{p,c,l,t}$$
+- Group mean delta map:
+  $$\overline{\Delta\rho}_{c,l,t} = \frac{1}{N}\sum_{p=1}^{N} \Delta\rho_{p,c,l,t}$$
+- One-sample test against zero:
+  $$H_0: \mu_{\Delta\rho}=0, \qquad t_{c,l,t}=\frac{\overline{\Delta\rho}_{c,l,t}}{s_{\Delta\rho,c,l,t}/\sqrt{N}}$$
+- Temporal cluster mass per layer:
+  $$M_k^{\Delta} = \sum_{t\in C_k} |t_{l,t}| \quad (\text{or one-sided } \sum t_{l,t}^{+})$$
+- Permutation p-value for delta clusters:
+  $$p_k^{\Delta} = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\{M_{\max}^{\Delta*(b)} \ge M_k^{\Delta}\}}{B+1}$$
+
+---
+
+## 6) Results (paper + repository outputs)
+
+### 6.1 Main findings from the paper
+
+1. **Best model for EEG–CNN correspondence pipeline:** ResNet50 pretrained on Places365 (highest classification performance among tested models).
+2. **Significant EEG–CNN correspondence exists** across conditions, concentrated mainly in **mid-to-deep CNN layers**.
+3. In time-resolved maps, strongest effects are often in **early-to-mid latency (~80–220 ms)**, with condition-specific late effects extending into the broader N300 range.
+4. **Condition differences:**
+  - Good exemplars show robust alignment patterns.
+  - Bad exemplars show attention-dependent differences (e.g., stronger/denser early effects in distracted than attended in reported maps).
+5. Overall interpretation in the paper: correspondence pattern supports **mid/high-level visual representation involvement**, not purely low-level features.
+
+### 6.2 Where results are saved in this repo
+
+1. FDR time-course outputs: [RSA_Outputs](RSA_Outputs)
+  - `timecourse_RSA_results.mat`
+  - `RSA_timecourse_ttest_results.csv`
+  - `timecourse_RSA_all_conditions.png`
+2. Cluster-permutation outputs (time-only): in each model’s cluster output folder
+  - `cluster_permutation_results.mat`
+  - `cluster_permutation_summary_timeonly.txt`
+  - `cluster_permutation_combined_timeonly.png`
+3. Delta analysis outputs (Places365 − ImageNet): [RSA_Difference_Significant](RSA_Difference_Significant)
+
+---
+
+## 7) Exact condition/bin mapping used in MATLAB scripts
+
+Condition bins are mapped as:
+
+- `good_attended`: bins 1–360
+- `good_distracted`: bins 361–720
+- `bad_attended`: bins 721–1080
+- `bad_distracted`: bins 1081–1440
+
+The scripts remap these indices to match the 720-image CNN RSM index space before extracting condition submatrices.
+
+---
+
+## 8) Reproducibility checklist (quick)
+
+Before running scripts, verify:
+
+1. EEGLAB and ERPLAB load without errors.
+2. ERP files `S6.erp`…`S39.erp` exist in the configured ERP path.
+3. `rsm_dir` in MATLAB script points to the correct RSM folder for your chosen model.
+4. Output folder path (`result_dir`) is writable.
+5. Cache files are removed if you need a fresh recomputation.
+
+---
+
+## 9) Known practical notes
+
+1. Some scripts save to `../RSA_Results/...` while this repository stores outputs under [RSA_Outputs](RSA_Outputs). Adjust `result_dir` if needed.
+2. Long jobs (RSA computation + 10,000 permutations) are computationally expensive.
+3. GPU helps in notebook feature extraction/training; MATLAB RSA scripts are primarily CPU/parallel-pool based.
+
+---
+
+## 10) Contact
+
+For questions/collaboration:
+
+- trinhmanhhung009@gmail.com
+
+If you need the EEG/ERP source data, please contact the authors directly.

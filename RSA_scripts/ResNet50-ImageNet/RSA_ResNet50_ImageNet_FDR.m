@@ -1,0 +1,642 @@
+%% Time-Course RSA Analysis for ResNet50-ImageNet
+% This script performs time-course RSA between CNN layers and ERP data
+% Time window: ALL time points from -100ms to 596ms with 4ms resolution
+% Statistical analysis: FDR correction (Benjamini-Yekutieli)
+% NOTE: For true cluster-based permutation testing, use the dedicated scripts:
+%   - Timecourse_RSA_ResNet50_ClusterPermutation_TimeOnly.m
+%   - Timecourse_RSA_ResNet50_ClusterPermutation_SlidingWindow.m
+
+clear; clc; close all;
+
+%% Initialize EEGLAB and ERPLAB
+fprintf('Initializing EEGLAB and ERPLAB...\n');
+
+% Check if EEGLAB is available
+if exist('eeglab', 'file') == 2
+    % Start EEGLAB without GUI (this also initializes ERPLAB if installed)
+    fprintf('Starting EEGLAB...\n');
+    eeglab;
+    
+    % Check if ERPLAB is available after EEGLAB initialization
+    if exist('pop_loaderp', 'file') ~= 2
+        error('ERPLAB is not properly installed or not in MATLAB path. Please install ERPLAB and restart MATLAB.');
+    end
+    
+    fprintf('EEGLAB and ERPLAB successfully initialized.\n');
+else
+    error('EEGLAB is not found in MATLAB path. Please install EEGLAB and add it to the path.');
+end
+
+%% Configuration
+rsm_dir = 'E:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet50-ImageNet';
+
+% ResNet50 layer files (49 layers)
+rsm_files = [
+    "conv1.mat"
+    "layer1_0_conv1.mat"
+    "layer1_0_conv2.mat"
+    "layer1_0_conv3.mat"
+    "layer1_1_conv1.mat"
+    "layer1_1_conv2.mat"
+    "layer1_1_conv3.mat"
+    "layer1_2_conv1.mat"
+    "layer1_2_conv2.mat"
+    "layer1_2_conv3.mat"
+    "layer2_0_conv1.mat"
+    "layer2_0_conv2.mat"
+    "layer2_0_conv3.mat"
+    "layer2_1_conv1.mat"
+    "layer2_1_conv2.mat"
+    "layer2_1_conv3.mat"
+    "layer2_2_conv1.mat"
+    "layer2_2_conv2.mat"
+    "layer2_2_conv3.mat"
+    "layer2_3_conv1.mat"
+    "layer2_3_conv2.mat"
+    "layer2_3_conv3.mat"
+    "layer3_0_conv1.mat"
+    "layer3_0_conv2.mat"
+    "layer3_0_conv3.mat"
+    "layer3_1_conv1.mat"
+    "layer3_1_conv2.mat"
+    "layer3_1_conv3.mat"
+    "layer3_2_conv1.mat"
+    "layer3_2_conv2.mat"
+    "layer3_2_conv3.mat"
+    "layer3_3_conv1.mat"
+    "layer3_3_conv2.mat"
+    "layer3_3_conv3.mat"
+    "layer3_4_conv1.mat"
+    "layer3_4_conv2.mat"
+    "layer3_4_conv3.mat"
+    "layer3_5_conv1.mat"
+    "layer3_5_conv2.mat"
+    "layer3_5_conv3.mat"
+    "layer4_0_conv1.mat"
+    "layer4_0_conv2.mat"
+    "layer4_0_conv3.mat"
+    "layer4_1_conv1.mat"
+    "layer4_1_conv2.mat"
+    "layer4_1_conv3.mat"
+    "layer4_2_conv1.mat"
+    "layer4_2_conv2.mat"
+    "layer4_2_conv3.mat"
+];
+
+rsm_layers = [
+    "conv1"
+    "layer1_0_conv1"
+    "layer1_0_conv2"
+    "layer1_0_conv3"
+    "layer1_1_conv1"
+    "layer1_1_conv2"
+    "layer1_1_conv3"
+    "layer1_2_conv1"
+    "layer1_2_conv2"
+    "layer1_2_conv3"
+    "layer2_0_conv1"
+    "layer2_0_conv2"
+    "layer2_0_conv3"
+    "layer2_1_conv1"
+    "layer2_1_conv2"
+    "layer2_1_conv3"
+    "layer2_2_conv1"
+    "layer2_2_conv2"
+    "layer2_2_conv3"
+    "layer2_3_conv1"
+    "layer2_3_conv2"
+    "layer2_3_conv3"
+    "layer3_0_conv1"
+    "layer3_0_conv2"
+    "layer3_0_conv3"
+    "layer3_1_conv1"
+    "layer3_1_conv2"
+    "layer3_1_conv3"
+    "layer3_2_conv1"
+    "layer3_2_conv2"
+    "layer3_2_conv3"
+    "layer3_3_conv1"
+    "layer3_3_conv2"
+    "layer3_3_conv3"
+    "layer3_4_conv1"
+    "layer3_4_conv2"
+    "layer3_4_conv3"
+    "layer3_5_conv1"
+    "layer3_5_conv2"
+    "layer3_5_conv3"
+    "layer4_0_conv1"
+    "layer4_0_conv2"
+    "layer4_0_conv3"
+    "layer4_1_conv1"
+    "layer4_1_conv2"
+    "layer4_1_conv3"
+    "layer4_2_conv1"
+    "layer4_2_conv2"
+    "layer4_2_conv3"
+];
+
+%% Initialize Result Directory and Parameters
+result_dir = '../RSA_Results/ResNet50-ImageNet/ResNet50-Timecourse-AllTimePoints';
+if ~exist(result_dir, 'dir')
+    mkdir(result_dir);
+end
+
+% Time-Course RSA Configuration
+time_window = [-100, 596];  % All time points from baseline to end
+time_values = -100:4:596;  % ERP time axis (175 timepoints)
+time_indices = find(time_values >= time_window(1) & time_values <= time_window(2));
+selected_times = time_values(time_indices);
+num_timepoints = length(time_indices);
+
+fprintf('Time-course RSA window: %d-%d ms (%d timepoints)\n', ...
+    time_window(1), time_window(2), num_timepoints);
+fprintf('ResNet50-ImageNet Analysis\n');
+
+% Experimental conditions
+conditions = {'good_attended', 'bad_attended', 'good_distracted', 'bad_distracted'};
+num_conditions = length(conditions);
+num_layers = length(rsm_files);
+num_participants = 34; % participants 6-39
+
+%% Preload all CNN RSMs into memory (to avoid repeated disk I/O)
+fprintf('Preloading %d CNN RSM files into memory...\n', num_layers);
+rsm_data = cell(num_layers,1);
+for li = 1:num_layers
+    rsm_file_path = fullfile(rsm_dir, rsm_files{li});
+    mat_data = load(rsm_file_path);
+    mat_vars = fieldnames(mat_data);
+    if isempty(mat_vars)
+        error('No variable found in %s', rsm_files{li});
+    end
+    rsm_data{li} = mat_data.(mat_vars{1});
+end
+fprintf('Preloading complete.\n');
+
+%% Initialize Storage Arrays
+% Dimensions: [participants × layers × conditions × timepoints]
+timecourse_RSA = zeros(num_participants, num_layers, num_conditions, num_timepoints);
+timecourse_pvals = ones(num_participants, num_layers, num_conditions, num_timepoints);
+
+% Check if RSA cache already exists
+rsa_cache_file = 'RSA_timecourse_data_cache_resnet50_imagenet.mat';
+skip_rsa_computation = false;
+
+if exist(rsa_cache_file, 'file')
+    fprintf('\n========================================\n');
+    fprintf('RSA CACHE FOUND! (ImageNet)\n');
+    fprintf('Cache file: %s\n', rsa_cache_file);
+    fprintf('========================================\n');
+    
+    user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
+    if strcmpi(user_choice, 'y')
+        fprintf('Loading RSA data from cache...\n');
+        cache_load_start = tic;
+        cached_data = load(rsa_cache_file);
+        timecourse_RSA = cached_data.timecourse_RSA;
+        fprintf('Cache loaded in %.1f seconds!\n', toc(cache_load_start));
+        fprintf('Skipping RSA computation - using cached data.\n');
+        fprintf('========================================\n\n');
+        skip_rsa_computation = true;
+    else
+        fprintf('Recomputing RSA from scratch...\n');
+        fprintf('========================================\n\n');
+    end
+end
+
+% Results table for detailed statistics
+ttest_results = table('Size', [0 13], ...
+    'VariableTypes', {'string', 'double', 'string', 'double', 'double', 'double', 'double', 'double', 'double', 'double', 'double', 'double', 'double'}, ...
+    'VariableNames', {'Layer', 'LayerNumber', 'Condition', 'Timepoint_ms', 'Participant', 'tValue', 'pValue', 'Significant', 'MeanRhoValue', 'ClusterStart', 'ClusterEnd', 'pValue_FDR', 'Significant_FDR'});
+
+% Parallel computing options
+parallel_enabled = true;
+use_gpu = true;
+gpu_available = false;
+
+if parallel_enabled
+    try
+        numCores = feature('numcores');
+        fprintf('System has %d CPU cores available.\n', numCores);
+        
+        pool = gcp('nocreate');
+        if isempty(pool)
+            fprintf('Creating new parallel pool with %d workers...\n', numCores);
+            parpool('local', numCores);
+            fprintf('Parallel pool started with %d workers.\n', numCores);
+        else
+            if pool.NumWorkers < numCores
+                fprintf('Existing pool has only %d workers (system has %d cores).\n', pool.NumWorkers, numCores);
+                fprintf('Deleting existing pool and creating new one with all %d cores...\n', numCores);
+                delete(pool);
+                parpool('local', numCores);
+                fprintf('New parallel pool started with %d workers.\n', numCores);
+            else
+                fprintf('Using existing parallel pool with %d workers.\n', pool.NumWorkers);
+            end
+        end
+    catch ME
+        warning('parallel:parpoolStartFailed','%s', ME.message);
+        parallel_enabled = false;
+    end
+end
+
+% Check GPU availability
+if use_gpu
+    try
+        gpuDev = gpuDevice;
+        gpu_available = true;
+        fprintf('GPU detected: %s (Compute Capability %s)\n', gpuDev.Name, gpuDev.ComputeCapability);
+        fprintf('GPU memory: %.2f GB available\n', gpuDev.AvailableMemory / 1e9);
+    catch
+        fprintf('GPU not available or not supported. Using CPU only.\n');
+        gpu_available = false;
+    end
+end
+
+%% Load and Prepare Normalization Data
+if ~skip_rsa_computation
+normalizers = struct();
+erp_folder = 'E:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
+
+fprintf('Calculating normalization parameters for all participants...\n');
+for participant = 6:39
+    try
+        participant_file = sprintf('S%d.erp', participant);
+        
+        full_path = fullfile(erp_folder, participant_file);
+        if ~exist(full_path, 'file')
+            fprintf('Warning: ERP file not found for participant %d: %s\n', participant, full_path);
+            continue;
+        end
+        
+        ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
+        non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
+        selected_channels = 4:29;
+        all_erp_data = ERP.bindata(selected_channels, :, non_empty_bins);
+        all_data_reshaped = all_erp_data(:);
+        normalizers.(['participant_' num2str(participant)]).mean_val = mean(all_data_reshaped);
+        normalizers.(['participant_' num2str(participant)]).std_val = std(all_data_reshaped);
+        
+    catch ME
+        fprintf('Warning: Could not load data for participant %d: %s\n', participant, ME.message);
+    end
+end
+
+fprintf('Normalization parameters calculated for all participants.\n');
+end
+
+%% Preload ALL ERP Data into Memory
+if ~skip_rsa_computation
+fprintf('\n========================================\n');
+fprintf('PRELOADING ALL ERP DATA INTO MEMORY...\n');
+fprintf('Loading 34 participants × 175 timepoints × all bins\n');
+fprintf('========================================\n');
+
+erp_data_cache = cell(num_participants, 1);
+preload_start = tic;
+
+for participant_idx = 6:39
+    p_idx = participant_idx - 5;
+    try
+        participant_file = sprintf('S%d.erp', participant_idx);
+        full_path = fullfile(erp_folder, participant_file);
+        
+        if ~exist(full_path, 'file')
+            fprintf('  Warning: ERP file not found for participant %d\n', participant_idx);
+            erp_data_cache{p_idx} = [];
+            continue;
+        end
+        
+        ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
+        non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
+        selected_channels = 4:29;
+        eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
+        
+        erp_data_cache{p_idx}.eeg_data = eeg_data;
+        erp_data_cache{p_idx}.non_empty_bins = non_empty_bins;
+        erp_data_cache{p_idx}.participant_id = participant_idx;
+        
+        if mod(p_idx, 10) == 0
+            fprintf('  Loaded %d/%d participants...\n', p_idx, num_participants);
+        end
+        
+    catch ME
+        fprintf('  Warning: Could not load ERP for participant %d: %s\n', participant_idx, ME.message);
+        erp_data_cache{p_idx} = [];
+    end
+end
+
+preload_time = toc(preload_start);
+fprintf('ERP preloading complete in %.1f seconds (%.1f minutes)\n', preload_time, preload_time/60);
+fprintf('All ERP data now in memory - no more disk I/O needed!\n');
+fprintf('========================================\n\n');
+end
+
+%% Main Time-Course RSA Loop
+if ~skip_rsa_computation
+fprintf('Starting time-course RSA analysis...\n');
+fprintf('Total work: %d timepoints × %d conditions × %d layers = %d computations\n', ...
+    num_timepoints, num_conditions, num_layers, num_timepoints * num_conditions * num_layers);
+fprintf('========================================\n');
+
+overall_start = tic;
+timepoint_times = [];
+
+for t_idx = 1:num_timepoints
+    current_time = selected_times(t_idx);
+    timepoint_start = tic;
+    
+    progress_pct = (t_idx / num_timepoints) * 100;
+    
+    if t_idx > 2
+        avg_time_per_timepoint = mean(timepoint_times);
+        remaining_timepoints = num_timepoints - t_idx;
+        estimated_remaining_sec = remaining_timepoints * avg_time_per_timepoint;
+        fprintf('\n[Timepoint %d/%d] %d ms (%.1f%% complete, ETA: %.1f min)\n', ...
+            t_idx, num_timepoints, current_time, progress_pct, estimated_remaining_sec/60);
+    else
+        fprintf('\n[Timepoint %d/%d] %d ms (%.1f%% complete, calculating ETA...)\n', ...
+            t_idx, num_timepoints, current_time, progress_pct);
+    end
+    
+    fprintf('  - Extracting ERP RSMs from preloaded data for 34 participants...\n');
+    erp_vecs = cell(num_participants, num_conditions);
+    bin_mappings = cell(num_participants,1);
+    
+    for participant_idx = 6:39
+        p_idx = participant_idx - 5;
+        try
+            if isempty(erp_data_cache{p_idx})
+                continue;
+            end
+            
+            [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(...
+                erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
+            bin_mappings{p_idx} = bin_mapping;
+            
+            for cond_idx = 1:num_conditions
+                cond_indices = get_condition_indices(conditions{cond_idx}, bin_mapping);
+                if isempty(cond_indices)
+                    erp_vecs{p_idx, cond_idx} = [];
+                else
+                    RSM_condition = RSM_timepoint(cond_indices, cond_indices);
+                    erp_vecs{p_idx, cond_idx} = RSM_condition(tril(true(size(RSM_condition)), -1));
+                end
+            end
+        catch ME
+            fprintf('    Warning: Failed for participant %d: %s\n', participant_idx, ME.message);
+            continue;
+        end
+    end
+    
+    % Process all conditions and layers
+    for cond_idx = 1:num_conditions
+        condition_name = conditions{cond_idx};
+        
+        fprintf('  - Processing condition %d/%d: %s\n', cond_idx, num_conditions, condition_name);
+        
+        parfor layer_idx = 1:num_layers
+            RSM_images = rsm_data{layer_idx};
+            participant_rhos = NaN(num_participants, 1);
+            
+            for participant_idx = 6:39
+                p_idx = participant_idx - 5;
+                try
+                    vec_RSM_erp = erp_vecs{p_idx, cond_idx};
+                    if isempty(vec_RSM_erp)
+                        continue;
+                    end
+                    
+                    bin_mapping = bin_mappings{p_idx};
+                    cond_indices_local = get_condition_indices(condition_name, bin_mapping);
+                    RSM_images_condition = get_cnn_rsm_subset(RSM_images, ...
+                        condition_name, bin_mapping, cond_indices_local);
+                    vec_RSM_cnn = RSM_images_condition(tril(true(size(RSM_images_condition)), -1));
+                    
+                    if ~isempty(vec_RSM_erp) && ~isempty(vec_RSM_cnn) && ...
+                            length(vec_RSM_erp) == length(vec_RSM_cnn)
+                        participant_rhos(p_idx) = corr(vec_RSM_erp, vec_RSM_cnn, ...
+                            'Type', 'Spearman', 'rows', 'complete');
+                    end
+                catch
+                    % Skip failed participants
+                end
+            end
+            
+            % Store RSA values
+            timecourse_RSA(:, layer_idx, cond_idx, t_idx) = participant_rhos;
+        end
+        
+        % Calculate t-test for each layer
+        for layer_idx = 1:num_layers
+            participant_rhos = timecourse_RSA(:, layer_idx, cond_idx, t_idx);
+            valid_participants = ~isnan(participant_rhos);
+            
+            if sum(valid_participants) >= 3
+                [h, p, ~, stats] = ttest(participant_rhos(valid_participants));
+                
+                mean_rho = mean(participant_rhos(valid_participants));
+                
+                new_row = {rsm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
+                    stats.tstat, p, h, mean_rho, NaN, NaN, NaN, false};
+                ttest_results = [ttest_results; new_row];
+            end
+        end
+    end
+    
+    timepoint_time = toc(timepoint_start);
+    timepoint_times = [timepoint_times; timepoint_time];
+    fprintf('[Timepoint Complete] %d ms: processed 4 conditions in %.1f sec (%.1f min total)\n\n', ...
+        current_time, timepoint_time, toc(overall_start)/60);
+end
+
+overall_time = toc(overall_start);
+fprintf('========================================\n');
+fprintf('ANALYSIS COMPLETE!\n');
+fprintf('Total runtime: %.1f minutes (%.1f hours)\n', overall_time/60, overall_time/3600);
+fprintf('Average time per timepoint: %.1f seconds\n', overall_time/num_timepoints);
+fprintf('========================================\n\n');
+
+% Save RSA cache
+fprintf('Saving RSA cache for future use...\n');
+save(rsa_cache_file, 'timecourse_RSA', '-v7.3');
+fprintf('RSA cache saved to: %s\n', rsa_cache_file);
+fprintf('Next time, you can load this cache to skip RSA computation!\n\n');
+
+else
+    fprintf('RSA computation skipped - using cached data.\n\n');
+end
+
+%% Calculate Statistics from RSA Data
+fprintf('========================================\n');
+fprintf('CALCULATING STATISTICS FROM RSA DATA\n');
+fprintf('========================================\n');
+
+if skip_rsa_computation
+    fprintf('Computing t-tests from cached RSA values...\n');
+    
+    for t_idx = 1:num_timepoints
+        current_time = selected_times(t_idx);
+        
+        for cond_idx = 1:num_conditions
+            condition_name = conditions{cond_idx};
+            
+            for layer_idx = 1:num_layers
+                participant_rhos = timecourse_RSA(:, layer_idx, cond_idx, t_idx);
+                valid_participants = ~isnan(participant_rhos);
+                
+                if sum(valid_participants) >= 3
+                    [h, p, ~, stats] = ttest(participant_rhos(valid_participants));
+                    mean_rho = mean(participant_rhos(valid_participants));
+                    
+                    new_row = {rsm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
+                        stats.tstat, p, h, mean_rho, NaN, NaN, NaN, false};
+                    ttest_results = [ttest_results; new_row];
+                end
+            end
+        end
+        
+        if mod(t_idx, 25) == 0
+            fprintf('  Processed %d/%d timepoints (%.1f%%)\n', t_idx, num_timepoints, 100*t_idx/num_timepoints);
+        end
+    end
+    
+    fprintf('Statistics calculated from cached data!\n');
+end
+
+fprintf('========================================\n\n');
+
+%% Multiple Comparison Correction
+fprintf('Applying multiple comparison correction...\n');
+
+total_tests = height(ttest_results);
+fprintf('Total number of statistical tests: %d\n', total_tests);
+
+all_pvals = ttest_results.pValue;
+
+% Apply Bonferroni correction
+bonferroni_alpha = 0.05 / total_tests;
+bonferroni_significant = all_pvals < bonferroni_alpha;
+
+% Apply FDR correction (Benjamini-Yekutieli)
+fprintf('Applying Benjamini-Yekutieli FDR correction for dependent tests...\n');
+[~, ~, ~, fdr_adjusted_pvals] = fdr_bh(all_pvals, 0.05, 'pdep');
+fdr_significant = fdr_adjusted_pvals < 0.05;
+
+ttest_results.Significant = bonferroni_significant;
+ttest_results.pValue_FDR = fdr_adjusted_pvals;
+ttest_results.Significant_FDR = fdr_significant;
+
+fprintf('Bonferroni correction (α = %.2e): %d/%d (%.2f%%) significant tests\n', ...
+    bonferroni_alpha, sum(bonferroni_significant), total_tests, 100*sum(bonferroni_significant)/total_tests);
+fprintf('FDR-BY correction (α = 0.05): %d/%d (%.2f%%) significant tests\n', ...
+    sum(fdr_significant), total_tests, 100*sum(fdr_significant)/total_tests);
+
+%% Save Results
+fprintf('Saving results and creating visualizations...\n');
+
+save(fullfile(result_dir, 'timecourse_RSA_results.mat'), ...
+    'timecourse_RSA', 'timecourse_pvals', 'selected_times', 'conditions', ...
+    'rsm_layers', 'time_window');
+
+writetable(ttest_results, fullfile(result_dir, 'RSA_timecourse_ttest_results.csv'));
+
+fprintf('Time-course RSA analysis completed!\n');
+fprintf('Results saved to: %s\n', result_dir);
+
+%% Helper Functions
+
+function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
+    eeg_data = cached_erp.eeg_data;
+    non_empty_bins = cached_erp.non_empty_bins;
+    
+    num_timepoints = 175;
+    start_time = -100;
+    end_time = 600;
+    ERP_times = linspace(start_time, end_time, num_timepoints);
+    
+    [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
+    
+    if abs(ERP_times(timepoint_idx) - timepoint_ms) > 2
+        error('Timepoint %d ms not found in ERP data', timepoint_ms);
+    end
+    
+    timepoint_data = squeeze(eeg_data(:, timepoint_idx, :));
+    
+    if exist('normalizers', 'var') && ~isempty(normalizers)
+        timepoint_data = zscore(timepoint_data, 0, 2);
+    end
+    
+    RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
+    RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
+    bin_mapping = non_empty_bins;
+end
+
+function condition_indices = get_condition_indices(condition, bin_mapping)
+    switch condition
+        case 'good_attended'
+            condition_indices = find(bin_mapping >= 1 & bin_mapping <= 360);
+        case 'bad_attended'
+            condition_indices = find(bin_mapping >= 721 & bin_mapping <= 1080);
+        case 'good_distracted'
+            condition_indices = find(bin_mapping >= 361 & bin_mapping <= 720);
+        case 'bad_distracted'
+            condition_indices = find(bin_mapping >= 1081 & bin_mapping <= 1440);
+        otherwise
+            error('Unknown condition: %s', condition);
+    end
+end
+
+function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, condition_indices)
+    switch condition
+        case 'good_attended'
+            mapped_indices = bin_mapping(condition_indices);
+            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+        case 'bad_attended'
+            mapped_indices = bin_mapping(condition_indices) - 360;
+            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+        case 'good_distracted'
+            mapped_indices = bin_mapping(condition_indices) - 360;
+            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+        case 'bad_distracted'
+            mapped_indices = bin_mapping(condition_indices) - 720;
+            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+        otherwise
+            error('Unknown condition: %s', condition);
+    end
+end
+
+function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_bh(pvals, q, method)
+    % FDR correction (Benjamini-Hochberg or Benjamini-Yekutieli)
+    if nargin < 3
+        method = 'pdep';
+    end
+    
+    s = length(pvals);
+    [sorted_pvals, sort_ids] = sort(pvals);
+    
+    if strcmpi(method, 'pdep')
+        % Benjamini-Yekutieli for dependent tests
+        crit_vals = (1:s)' * q / (s * sum(1./(1:s)));
+    else
+        % Benjamini-Hochberg for independent tests
+        crit_vals = (1:s)' * q / s;
+    end
+    
+    below = sorted_pvals(:) <= crit_vals;
+    max_id = find(below, 1, 'last');
+    
+    if isempty(max_id)
+        crit_p = 0;
+        h = zeros(s, 1);
+    else
+        crit_p = sorted_pvals(max_id);
+        h = pvals <= crit_p;
+    end
+    
+    % Adjusted p-values
+    adj_p = zeros(s, 1);
+    adj_p(sort_ids) = min(1, cummin(sorted_pvals ./ crit_vals * s, 'reverse'));
+    
+    adj_ci_cvrg = 1 - q;
+end
