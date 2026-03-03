@@ -254,8 +254,8 @@ Typical output files (per model folder in [RSA_Outputs](RSA_Outputs)):
 Main formulas used in this step:
 
 - Lower-triangle vectorization (exclude diagonal):
-  $$\mathbf{v}^{ERP}_{p,c,t} = \mathrm{vec}_{\triangle}\big(\mathrm{RSM}^{ERP}_{p,c,t}\big), \quad
-  \mathbf{v}^{CNN}_{c,l} = \mathrm{vec}_{\triangle}\big(\mathrm{RSM}^{CNN}_{c,l}\big)$$
+  $$\mathbf{v}^{ERP}_{p,c,t} = \mathrm{vec}_{\triangle}\!\left(\mathrm{RSM}^{ERP}_{p,c,t}\right)$$
+  $$\mathbf{v}^{CNN}_{c,l} = \mathrm{vec}_{\triangle}\!\left(\mathrm{RSM}^{CNN}_{c,l}\right)$$
 - Participant-level RSA correlation:
   $$\rho_{p,c,l,t} = \rho_S\big(\mathbf{v}^{ERP}_{p,c,t},\mathbf{v}^{CNN}_{c,l}\big)$$
 - One-sample t-test across participants:
@@ -301,7 +301,7 @@ Main formulas used in this step:
 - Sign-flip permutation (participant dimension):
   $$\rho^{*(b)}_{p,l,t} = s_p^{(b)}\rho_{p,l,t}, \quad s_p^{(b)}\in\{-1,+1\}$$
 - Monte Carlo cluster p-value (with +1 correction):
-  $$p_k = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\{M_{\max}^{*(b)} \ge M_k\}}{B+1}$$
+  $$p_k = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\!\left(M_{\max}^{*(b)} \ge M_k\right)}{B+1}$$
 
 ---
 
@@ -323,11 +323,13 @@ Main formulas used in Delta RSA notebook:
 - Group mean delta map:
   $$\overline{\Delta\rho}_{c,l,t} = \frac{1}{N}\sum_{p=1}^{N} \Delta\rho_{p,c,l,t}$$
 - One-sample test against zero:
-  $$H_0: \mu_{\Delta\rho}=0, \qquad t_{c,l,t}=\frac{\overline{\Delta\rho}_{c,l,t}}{s_{\Delta\rho,c,l,t}/\sqrt{N}}$$
+  $$H_0: \mu_{\Delta\rho}=0$$
+  $$t_{c,l,t}=\frac{\overline{\Delta\rho}_{c,l,t}}{s_{\Delta\rho,c,l,t}/\sqrt{N}}$$
 - Temporal cluster mass per layer:
-  $$M_k^{\Delta} = \sum_{t\in C_k} |t_{l,t}| \quad (\text{or one-sided } \sum t_{l,t}^{+})$$
+  $$M_k^{\Delta} = \sum_{t\in C_k} |t_{l,t}|$$
+  One-sided variant used in positive-tail tests: $\sum t_{l,t}^{+}$.
 - Permutation p-value for delta clusters:
-  $$p_k^{\Delta} = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\{M_{\max}^{\Delta*(b)} \ge M_k^{\Delta}\}}{B+1}$$
+  $$p_k^{\Delta} = \frac{1 + \sum_{b=1}^{B} \mathbf{1}\!\left(M_{\max}^{\Delta*(b)} \ge M_k^{\Delta}\right)}{B+1}$$
 
 ---
 
