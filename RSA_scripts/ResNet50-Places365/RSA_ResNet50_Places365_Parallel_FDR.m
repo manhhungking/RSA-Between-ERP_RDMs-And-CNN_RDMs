@@ -29,7 +29,7 @@ else
 end
 
 %% Configuration
-rsm_dir = 'E:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet50-Places365';
+rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet50-Places365';
 
 % ResNet50 layer files (49 layers)
 rsm_files = [
@@ -260,7 +260,7 @@ end
 
 if ~skip_rsa_computation
 normalizers = struct();
-erp_folder = 'E:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
+erp_folder = 'D:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
 
 fprintf('Calculating normalization parameters for all participants...\n');
 for participant = 6:39
@@ -779,7 +779,7 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_timepoint(participant,
     % Calculate ERP RSM for a specific timepoint and condition
     
     % Load ERP data using EEGLAB/ERPLAB format
-    erp_folder = 'E:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
+    erp_folder = 'D:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
     participant_file = sprintf('S%d.erp', participant);
     
     % Check if file exists

@@ -72,7 +72,7 @@ else
 end
 
 %% Configuration
-rsm_dir = 'E:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet18-ImageNet';
+rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet18-ImageNet';
 
 % ResNet18 layer files (18 layers)
 rsm_files = [
@@ -222,7 +222,7 @@ end  % End of skip_rsa_computation check
 %% Load and Prepare Normalization Data (always needed)
 if ~skip_rsa_computation
 normalizers = struct();
-erp_folder = 'E:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
+erp_folder = 'D:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
 
 fprintf('Calculating normalization parameters...\n');
 for participant = 6:39

@@ -71,7 +71,7 @@ else
 end
 
 %% Configuration
-rsm_dir = 'E:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\AlexNet-ImageNet';
+rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\AlexNet-ImageNet';
 
 % AlexNet layer files (7 layers)
 rsm_files = [
@@ -80,8 +80,6 @@ rsm_files = [
     "features_6.mat",
     "features_8.mat",
     "features_10.mat",
-    "classifier_1.mat",
-    "classifier_4.mat",
 ];
 
 rsm_layers = [
@@ -90,8 +88,6 @@ rsm_layers = [
     "features_6",
     "features_8",
     "features_10",
-    "classifier_1",
-    "classifier_4"
 ];
 
 %% Initialize Result Directory and Parameters
@@ -200,7 +196,7 @@ end  % End of skip_rsa_computation check
 %% Load and Prepare Normalization Data (always needed)
 if ~skip_rsa_computation
 normalizers = struct();
-erp_folder = 'E:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
+erp_folder = 'D:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
 
 fprintf('Calculating normalization parameters...\n');
 for participant = 6:39
