@@ -520,7 +520,7 @@ bonferroni_significant = all_pvals < bonferroni_alpha;
 
 % Apply FDR correction (Benjamini-Yekutieli)
 fprintf('Applying Benjamini-Yekutieli FDR correction for dependent tests...\n');
-[~, ~, ~, fdr_adjusted_pvals] = fdr_bh(all_pvals, 0.05, 'pdep');
+[~, ~, ~, fdr_adjusted_pvals] = fdr_by(all_pvals, 0.05, 'dep');
 fdr_significant = fdr_adjusted_pvals < 0.05;
 
 ttest_results.Significant = bonferroni_significant;
@@ -606,37 +606,42 @@ function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, con
     end
 end
 
-function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_bh(pvals, q, method)
-    % FDR correction (Benjamini-Hochberg or Benjamini-Yekutieli)
-    if nargin < 3
-        method = 'pdep';
+function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
+    % BH ('pdep') or BY ('dep') FDR correction using standard adjusted p-values.
+    if nargin < 2 || isempty(q), q = 0.05; end
+    if nargin < 3 || isempty(method), method = 'dep'; end
+    if ~strcmpi(method, 'dep')
+        error('Project standard is Benjamini-Yekutieli; method must be ''dep''.');
     end
-    
-    s = length(pvals);
-    [sorted_pvals, sort_ids] = sort(pvals);
-    
-    if strcmpi(method, 'pdep')
-        % Benjamini-Yekutieli for dependent tests
-        crit_vals = (1:s)' * q / (s * sum(1./(1:s)));
+
+    pvals = pvals(:);
+    if isempty(pvals) || any(~isfinite(pvals)) || any(pvals < 0 | pvals > 1)
+        error('pvals must be a non-empty vector of finite values in [0, 1].');
+    end
+
+    s = numel(pvals);
+    if strcmpi(method, 'dep')
+        c_m = sum(1 ./ (1:s));       % BY: arbitrary dependence
+    elseif strcmpi(method, 'pdep')
+        c_m = 1;                     % BH: independence/positive dependence
     else
-        % Benjamini-Hochberg for independent tests
-        crit_vals = (1:s)' * q / s;
+        error('Method must be ''pdep'' (BH) or ''dep'' (BY).');
     end
-    
-    below = sorted_pvals(:) <= crit_vals;
-    max_id = find(below, 1, 'last');
-    
+
+    [sorted_pvals, sort_ids] = sort(pvals);
+    ranks = (1:s)';
+    crit_vals = ranks / s * q / c_m;
+    max_id = find(sorted_pvals <= crit_vals, 1, 'last');
     if isempty(max_id)
         crit_p = 0;
-        h = zeros(s, 1);
     else
         crit_p = sorted_pvals(max_id);
-        h = pvals <= crit_p;
     end
-    
-    % Adjusted p-values
+    h = pvals <= crit_p;
+
+    raw_adj = sorted_pvals .* s .* c_m ./ ranks;
+    adj_p_sorted = min(1, cummin(raw_adj, 'reverse'));
     adj_p = zeros(s, 1);
-    adj_p(sort_ids) = min(1, cummin(sorted_pvals ./ crit_vals * s, 'reverse'));
-    
+    adj_p(sort_ids) = adj_p_sorted;
     adj_ci_cvrg = 1 - q;
 end

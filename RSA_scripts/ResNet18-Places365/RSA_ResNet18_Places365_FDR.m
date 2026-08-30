@@ -616,7 +616,7 @@ bonferroni_significant = all_pvals < bonferroni_alpha;
 
 % Apply FDR correction (Benjamini-Yekutieli for dependent tests)
 fprintf('Applying Benjamini-Yekutieli FDR correction for dependent tests...\n');
-[~, ~, ~, fdr_adjusted_pvals] = fdr_bh(all_pvals, 0.05, 'pdep');
+[~, ~, ~, fdr_adjusted_pvals] = fdr_by(all_pvals, 0.05, 'dep');
 fdr_significant = fdr_adjusted_pvals < 0.05;
 
 % Update results table with corrected significance
@@ -1114,7 +1114,7 @@ function sig_mask = create_significance_mask(ttest_results, condition_name, rsm_
     end
 end
 
-function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_bh(pvals, q, method)
+function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
     % Benjamini & Hochberg (1995) and Benjamini & Yekutieli (2001) FDR procedures
     % BH: For independent or positively correlated tests
     % BY: For dependent tests (more conservative)
@@ -1123,7 +1123,10 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_bh(pvals, q, method)
         q = 0.05;
     end
     if nargin < 3
-        method = 'pdep';
+        method = 'dep';
+    end
+    if ~strcmpi(method, 'dep')
+        error('Project standard is Benjamini-Yekutieli; method must be ''dep''.');
     end
     
     pvals = pvals(:);
@@ -1139,7 +1142,7 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_bh(pvals, q, method)
     
     [pvals_sorted, sort_ids] = sort(pvals);
     
-    if strcmpi(method, 'pdep')
+    if strcmpi(method, 'dep')
         % Benjamini & Yekutieli (2001) procedure for dependent tests
         % Uses correction factor c(m) = sum(1/i) for i=1 to m
         c_m = sum(1 ./ (1:s));  % Approximately log(s) + 0.577216 (Euler's constant)
@@ -1162,7 +1165,7 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_bh(pvals, q, method)
     adj_p = zeros(size(pvals));
     adj_p_sorted = zeros(size(pvals_sorted));
     
-    if strcmpi(method, 'pdep')
+    if strcmpi(method, 'dep')
         % BY adjusted p-values: multiply by c(m)
         adj_p_sorted(s) = min(pvals_sorted(s) * c_m, 1);
         for i = (s-1):-1:1
