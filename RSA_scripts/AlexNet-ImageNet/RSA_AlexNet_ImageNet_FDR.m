@@ -103,7 +103,12 @@ if exist(rsa_cache_file, 'file')
     fprintf('Cache file: %s\n', rsa_cache_file);
     fprintf('========================================\n');
 
-    user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
+    if usejava('desktop')
+        user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
+    else
+        user_choice = 'y';
+        fprintf('Non-interactive MATLAB session: loading the existing cache.\n');
+    end
     if strcmpi(user_choice, 'y')
         fprintf('Loading RSA data from cache...\n');
         cache_load_start = tic;

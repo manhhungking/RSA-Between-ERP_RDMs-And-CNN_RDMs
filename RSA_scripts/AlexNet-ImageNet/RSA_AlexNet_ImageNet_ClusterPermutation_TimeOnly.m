@@ -72,7 +72,7 @@ end
 %% Configuration
 rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\AlexNet-ImageNet';
 
-% AlexNet layer files (7 layers)
+% AlexNet convolutional layer files (5 layers)
 rsm_files = [
     "features_0.mat",
     "features_3.mat",

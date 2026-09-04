@@ -12,3 +12,10 @@ __pycache__/
 RSA_Outputs/**/*.csv
 RSA_Difference_Significant/**/*.csv
 Model_FineTuning/RSA_Outputs/**/*.csv
+
+# Large/reproducible searchlight intermediates retained locally in the repo.
+RSA_Outputs/Searchlight/RSM_Output/
+RSA_Outputs/Searchlight/Individual_RSA_Results/
+
+# Outputs produced by retained legacy scripts are local archival artifacts.
+RSA_Outputs/legacy/
