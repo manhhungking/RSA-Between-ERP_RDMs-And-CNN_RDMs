@@ -1,0 +1,7 @@
+*.png binary
+*.pdf binary
+*.mat binary
+
+*.m text
+*.md text
+*.txt text

@@ -2,3 +2,13 @@
 *.erp
 *.mat
 *.pth.tar
+*.RData
+.venv/
+**/.venv/
+__pycache__/
+*.pyc
+
+# Reproducible tabular result exports are not versioned.
+RSA_Outputs/**/*.csv
+RSA_Difference_Significant/**/*.csv
+Model_FineTuning/RSA_Outputs/**/*.csv

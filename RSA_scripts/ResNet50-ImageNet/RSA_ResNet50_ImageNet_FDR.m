@@ -16,12 +16,12 @@ if exist('eeglab', 'file') == 2
     % Start EEGLAB without GUI (this also initializes ERPLAB if installed)
     fprintf('Starting EEGLAB...\n');
     eeglab;
-    
+
     % Check if ERPLAB is available after EEGLAB initialization
     if exist('pop_loaderp', 'file') ~= 2
         error('ERPLAB is not properly installed or not in MATLAB path. Please install ERPLAB and restart MATLAB.');
     end
-    
+
     fprintf('EEGLAB and ERPLAB successfully initialized.\n');
 else
     error('EEGLAB is not found in MATLAB path. Please install EEGLAB and add it to the path.');
@@ -136,7 +136,9 @@ rsm_layers = [
 ];
 
 %% Initialize Result Directory and Parameters
-result_dir = '../RSA_Results/ResNet50-ImageNet/ResNet50-Timecourse-AllTimePoints';
+script_dir = fileparts(mfilename('fullpath'));
+repo_dir = fileparts(fileparts(script_dir));
+result_dir = fullfile(repo_dir, 'RSA_Outputs', 'ResNet50-ImageNet', 'ResNet50-Timecourse-AllTimePoints');
 if ~exist(result_dir, 'dir')
     mkdir(result_dir);
 end
@@ -178,7 +180,9 @@ timecourse_RSA = zeros(num_participants, num_layers, num_conditions, num_timepoi
 timecourse_pvals = ones(num_participants, num_layers, num_conditions, num_timepoints);
 
 % Check if RSA cache already exists
-rsa_cache_file = 'RSA_timecourse_data_cache_resnet50_imagenet.mat';
+rsa_cache_file = fullfile(repo_dir, 'RSA_Outputs', 'cache', ...
+    'RSA_timecourse_data_cache_resnet50_imagenet.mat');
+if ~exist(fileparts(rsa_cache_file), 'dir'), mkdir(fileparts(rsa_cache_file)); end
 skip_rsa_computation = false;
 
 if exist(rsa_cache_file, 'file')
@@ -186,7 +190,7 @@ if exist(rsa_cache_file, 'file')
     fprintf('RSA CACHE FOUND! (ImageNet)\n');
     fprintf('Cache file: %s\n', rsa_cache_file);
     fprintf('========================================\n');
-    
+
     user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
     if strcmpi(user_choice, 'y')
         fprintf('Loading RSA data from cache...\n');
@@ -217,7 +221,7 @@ if parallel_enabled
     try
         numCores = feature('numcores');
         fprintf('System has %d CPU cores available.\n', numCores);
-        
+
         pool = gcp('nocreate');
         if isempty(pool)
             fprintf('Creating new parallel pool with %d workers...\n', numCores);
@@ -262,13 +266,13 @@ fprintf('Calculating normalization parameters for all participants...\n');
 for participant = 6:39
     try
         participant_file = sprintf('S%d.erp', participant);
-        
+
         full_path = fullfile(erp_folder, participant_file);
         if ~exist(full_path, 'file')
             fprintf('Warning: ERP file not found for participant %d: %s\n', participant, full_path);
             continue;
         end
-        
+
         ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
         non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
         selected_channels = 4:29;
@@ -276,7 +280,7 @@ for participant = 6:39
         all_data_reshaped = all_erp_data(:);
         normalizers.(['participant_' num2str(participant)]).mean_val = mean(all_data_reshaped);
         normalizers.(['participant_' num2str(participant)]).std_val = std(all_data_reshaped);
-        
+
     catch ME
         fprintf('Warning: Could not load data for participant %d: %s\n', participant, ME.message);
     end
@@ -300,26 +304,26 @@ for participant_idx = 6:39
     try
         participant_file = sprintf('S%d.erp', participant_idx);
         full_path = fullfile(erp_folder, participant_file);
-        
+
         if ~exist(full_path, 'file')
             fprintf('  Warning: ERP file not found for participant %d\n', participant_idx);
             erp_data_cache{p_idx} = [];
             continue;
         end
-        
+
         ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
         non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
         selected_channels = 4:29;
         eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
-        
+
         erp_data_cache{p_idx}.eeg_data = eeg_data;
         erp_data_cache{p_idx}.non_empty_bins = non_empty_bins;
         erp_data_cache{p_idx}.participant_id = participant_idx;
-        
+
         if mod(p_idx, 10) == 0
             fprintf('  Loaded %d/%d participants...\n', p_idx, num_participants);
         end
-        
+
     catch ME
         fprintf('  Warning: Could not load ERP for participant %d: %s\n', participant_idx, ME.message);
         erp_data_cache{p_idx} = [];
@@ -345,9 +349,9 @@ timepoint_times = [];
 for t_idx = 1:num_timepoints
     current_time = selected_times(t_idx);
     timepoint_start = tic;
-    
+
     progress_pct = (t_idx / num_timepoints) * 100;
-    
+
     if t_idx > 2
         avg_time_per_timepoint = mean(timepoint_times);
         remaining_timepoints = num_timepoints - t_idx;
@@ -358,22 +362,22 @@ for t_idx = 1:num_timepoints
         fprintf('\n[Timepoint %d/%d] %d ms (%.1f%% complete, calculating ETA...)\n', ...
             t_idx, num_timepoints, current_time, progress_pct);
     end
-    
+
     fprintf('  - Extracting ERP RSMs from preloaded data for 34 participants...\n');
     erp_vecs = cell(num_participants, num_conditions);
     bin_mappings = cell(num_participants,1);
-    
+
     for participant_idx = 6:39
         p_idx = participant_idx - 5;
         try
             if isempty(erp_data_cache{p_idx})
                 continue;
             end
-            
+
             [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(...
                 erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
             bin_mappings{p_idx} = bin_mapping;
-            
+
             for cond_idx = 1:num_conditions
                 cond_indices = get_condition_indices(conditions{cond_idx}, bin_mapping);
                 if isempty(cond_indices)
@@ -388,17 +392,17 @@ for t_idx = 1:num_timepoints
             continue;
         end
     end
-    
+
     % Process all conditions and layers
     for cond_idx = 1:num_conditions
         condition_name = conditions{cond_idx};
-        
+
         fprintf('  - Processing condition %d/%d: %s\n', cond_idx, num_conditions, condition_name);
-        
+
         parfor layer_idx = 1:num_layers
             RSM_images = rsm_data{layer_idx};
             participant_rhos = NaN(num_participants, 1);
-            
+
             for participant_idx = 6:39
                 p_idx = participant_idx - 5;
                 try
@@ -406,13 +410,13 @@ for t_idx = 1:num_timepoints
                     if isempty(vec_RSM_erp)
                         continue;
                     end
-                    
+
                     bin_mapping = bin_mappings{p_idx};
                     cond_indices_local = get_condition_indices(condition_name, bin_mapping);
                     RSM_images_condition = get_cnn_rsm_subset(RSM_images, ...
                         condition_name, bin_mapping, cond_indices_local);
                     vec_RSM_cnn = RSM_images_condition(tril(true(size(RSM_images_condition)), -1));
-                    
+
                     if ~isempty(vec_RSM_erp) && ~isempty(vec_RSM_cnn) && ...
                             length(vec_RSM_erp) == length(vec_RSM_cnn)
                         participant_rhos(p_idx) = corr(vec_RSM_erp, vec_RSM_cnn, ...
@@ -422,28 +426,28 @@ for t_idx = 1:num_timepoints
                     % Skip failed participants
                 end
             end
-            
+
             % Store RSA values
             timecourse_RSA(:, layer_idx, cond_idx, t_idx) = participant_rhos;
         end
-        
+
         % Calculate t-test for each layer
         for layer_idx = 1:num_layers
             participant_rhos = timecourse_RSA(:, layer_idx, cond_idx, t_idx);
             valid_participants = ~isnan(participant_rhos);
-            
+
             if sum(valid_participants) >= 3
                 [h, p, ~, stats] = ttest(participant_rhos(valid_participants));
-                
+
                 mean_rho = mean(participant_rhos(valid_participants));
-                
+
                 new_row = {rsm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
                     stats.tstat, p, h, mean_rho, NaN, NaN, NaN, false};
                 ttest_results = [ttest_results; new_row];
             end
         end
     end
-    
+
     timepoint_time = toc(timepoint_start);
     timepoint_times = [timepoint_times; timepoint_time];
     fprintf('[Timepoint Complete] %d ms: processed 4 conditions in %.1f sec (%.1f min total)\n\n', ...
@@ -474,33 +478,33 @@ fprintf('========================================\n');
 
 if skip_rsa_computation
     fprintf('Computing t-tests from cached RSA values...\n');
-    
+
     for t_idx = 1:num_timepoints
         current_time = selected_times(t_idx);
-        
+
         for cond_idx = 1:num_conditions
             condition_name = conditions{cond_idx};
-            
+
             for layer_idx = 1:num_layers
                 participant_rhos = timecourse_RSA(:, layer_idx, cond_idx, t_idx);
                 valid_participants = ~isnan(participant_rhos);
-                
+
                 if sum(valid_participants) >= 3
                     [h, p, ~, stats] = ttest(participant_rhos(valid_participants));
                     mean_rho = mean(participant_rhos(valid_participants));
-                    
+
                     new_row = {rsm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
                         stats.tstat, p, h, mean_rho, NaN, NaN, NaN, false};
                     ttest_results = [ttest_results; new_row];
                 end
             end
         end
-        
+
         if mod(t_idx, 25) == 0
             fprintf('  Processed %d/%d timepoints (%.1f%%)\n', t_idx, num_timepoints, 100*t_idx/num_timepoints);
         end
     end
-    
+
     fprintf('Statistics calculated from cached data!\n');
 end
 
@@ -549,24 +553,24 @@ fprintf('Results saved to: %s\n', result_dir);
 function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
     eeg_data = cached_erp.eeg_data;
     non_empty_bins = cached_erp.non_empty_bins;
-    
+
     num_timepoints = 175;
     start_time = -100;
     end_time = 600;
     ERP_times = linspace(start_time, end_time, num_timepoints);
-    
+
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
-    
+
     if abs(ERP_times(timepoint_idx) - timepoint_ms) > 2
         error('Timepoint %d ms not found in ERP data', timepoint_ms);
     end
-    
+
     timepoint_data = squeeze(eeg_data(:, timepoint_idx, :));
-    
+
     if exist('normalizers', 'var') && ~isempty(normalizers)
         timepoint_data = zscore(timepoint_data, 0, 2);
     end
-    
+
     RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
     RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
     bin_mapping = non_empty_bins;

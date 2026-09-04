@@ -1,7 +1,7 @@
 %% Time-Course RSA with FDR Correction (ALL TIMEPOINTS)
 % This script performs time-course RSA between CNN layers and ERP data
 % Statistical analysis: FDR correction (Benjamini-Yekutieli procedure)
-% 
+%
 % *** ResNet18-ImageNet Analysis ***
 % *** ALL TIMEPOINTS APPROACH ***
 %
@@ -26,11 +26,11 @@ fprintf('Initializing EEGLAB and ERPLAB...\n');
 if exist('eeglab', 'file') == 2
     fprintf('Starting EEGLAB...\n');
     eeglab;
-    
+
     if exist('pop_loaderp', 'file') ~= 2
         error('ERPLAB is not properly installed or not in MATLAB path.');
     end
-    
+
     fprintf('EEGLAB and ERPLAB successfully initialized.\n');
 else
     error('EEGLAB is not found in MATLAB path.');
@@ -39,7 +39,7 @@ end
 %% Configuration
 rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet18-ImageNet';
 
-% ResNet18 layer files (18 layers)
+% ResNet18 conv layer files (17 layers)
 rsm_files = [
     "conv1.mat"
     "layer1_0_conv1.mat"
@@ -81,7 +81,9 @@ rsm_layers = [
 ];
 
 %% Initialize Result Directory and Parameters
-result_dir = '../RSA_Results/ResNet18-ImageNet/ResNet18-Timecourse-AllTimePoints';
+script_dir = fileparts(mfilename('fullpath'));
+repo_dir = fileparts(fileparts(script_dir));
+result_dir = fullfile(repo_dir, 'RSA_Outputs', 'ResNet18-ImageNet', 'ResNet18-Timecourse-AllTimePoints');
 if ~exist(result_dir, 'dir')
     mkdir(result_dir);
 end
@@ -122,7 +124,9 @@ timecourse_RSA = zeros(num_participants, num_layers, num_conditions, num_timepoi
 timecourse_pvals = ones(num_participants, num_layers, num_conditions, num_timepoints);
 
 % Check if RSA cache already exists
-rsa_cache_file = 'RSA_timecourse_data_cache_resnet18_imagenet.mat';
+rsa_cache_file = fullfile(repo_dir, 'RSA_Outputs', 'cache', ...
+    'RSA_timecourse_data_cache_resnet18_imagenet.mat');
+if ~exist(fileparts(rsa_cache_file), 'dir'), mkdir(fileparts(rsa_cache_file)); end
 skip_rsa_computation = false;
 
 if exist(rsa_cache_file, 'file')
@@ -130,7 +134,7 @@ if exist(rsa_cache_file, 'file')
     fprintf('RSA CACHE FOUND!\n');
     fprintf('Cache file: %s\n', rsa_cache_file);
     fprintf('========================================\n');
-    
+
     user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
     if strcmpi(user_choice, 'y')
         fprintf('Loading RSA data from cache...\n');
@@ -161,7 +165,7 @@ if parallel_enabled
     try
         numCores = feature('numcores');
         fprintf('System has %d CPU cores available.\n', numCores);
-        
+
         pool = gcp('nocreate');
         if isempty(pool)
             fprintf('Creating new parallel pool with %d workers...\n', numCores);
@@ -210,30 +214,30 @@ fprintf('Calculating normalization parameters for all participants...\n');
 for participant = 6:39
     try
         participant_file = sprintf('S%d.erp', participant);
-        
+
         % Check if file exists
         full_path = fullfile(erp_folder, participant_file);
         if ~exist(full_path, 'file')
             fprintf('Warning: ERP file not found for participant %d: %s\n', participant, full_path);
             continue;
         end
-        
+
         ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
-        
+
         % Identify non-empty bins
         non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
-        
+
         % Define the range of channels to use (4 to 29 = 26 channels)
         selected_channels = 4:29;
-        
+
         % Get all ERP data for this participant: [26 channels x 175 timepoints x bins]
         all_erp_data = ERP.bindata(selected_channels, :, non_empty_bins);
-        
+
         % Calculate overall normalization parameters
         all_data_reshaped = all_erp_data(:);
         normalizers.(['participant_' num2str(participant)]).mean_val = mean(all_data_reshaped);
         normalizers.(['participant_' num2str(participant)]).std_val = std(all_data_reshaped);
-        
+
     catch ME
         fprintf('Warning: Could not load data for participant %d: %s\n', participant, ME.message);
     end
@@ -259,34 +263,34 @@ for participant_idx = 6:39
     try
         participant_file = sprintf('S%d.erp', participant_idx);
         full_path = fullfile(erp_folder, participant_file);
-        
+
         if ~exist(full_path, 'file')
             fprintf('  Warning: ERP file not found for participant %d\n', participant_idx);
             erp_data_cache{p_idx} = [];
             continue;
         end
-        
+
         % Load the full ERP file once
         ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
-        
+
         % Identify non-empty bins
         non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
-        
+
         % Define the range of channels to use (4 to 29 = 26 channels)
         selected_channels = 4:29;
-        
+
         % Get ERP data: [channels x timepoints x bins]
         eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
-        
+
         % Store in cache
         erp_data_cache{p_idx}.eeg_data = eeg_data;
         erp_data_cache{p_idx}.non_empty_bins = non_empty_bins;
         erp_data_cache{p_idx}.participant_id = participant_idx;
-        
+
         if mod(p_idx, 10) == 0
             fprintf('  Loaded %d/%d participants...\n', p_idx, num_participants);
         end
-        
+
     catch ME
         fprintf('  Warning: Could not load ERP for participant %d: %s\n', participant_idx, ME.message);
         erp_data_cache{p_idx} = [];
@@ -317,10 +321,10 @@ timepoint_times = [];
 for t_idx = 1:num_timepoints
     current_time = selected_times(t_idx);
     timepoint_start = tic;
-    
+
     % Calculate progress
     progress_pct = (t_idx / num_timepoints) * 100;
-    
+
     % Estimate time remaining based on average timepoint time
     if t_idx > 2
         avg_time_per_timepoint = mean(timepoint_times);
@@ -332,7 +336,7 @@ for t_idx = 1:num_timepoints
         fprintf('\n[Timepoint %d/%d] %d ms (%.1f%% complete, calculating ETA...)\n', ...
             t_idx, num_timepoints, current_time, progress_pct);
     end
-    
+
     % Extract ERP vectors for each participant and ALL conditions for this timepoint
     % Using PRELOADED data - no disk I/O needed!
     % Structure: erp_vecs{p_idx, cond_idx} contains vectorized lower-triangle for that participant and condition
@@ -350,11 +354,11 @@ for t_idx = 1:num_timepoints
                 end
                 continue;
             end
-            
+
             % Extract RSM for this timepoint from cached data
             [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
             bin_mappings{p_idx} = bin_mapping;
-            
+
             % Extract vectors for ALL 4 conditions from this timepoint's RSM
             for cond_local = 1:num_conditions
                 cond_name = conditions{cond_local};
@@ -373,11 +377,11 @@ for t_idx = 1:num_timepoints
             end
         end
     end
-    
+
     % Now process all 4 conditions using the preloaded ERP data
     for cond_idx = 1:num_conditions
         condition = conditions{cond_idx};
-        fprintf('  - [Condition %d/%d: %s] Processing 49 layers...\n', cond_idx, num_conditions, condition);
+        fprintf('  - [Condition %d/%d: %s] Processing %d layers...\n', cond_idx, num_conditions, condition, num_layers);
         layer_start = tic;
 
         % Loop through each CNN layer (parallelized)
@@ -389,7 +393,7 @@ for t_idx = 1:num_timepoints
             parfor layer_idx = 1:num_layers
                 % NO NEED for EEGLAB in workers - all data is preloaded!
                 % Workers only do numeric computation on preloaded data
-                
+
                 % Use preloaded CNN RSM for current layer
                 RSM_images = rsm_data{layer_idx};
 
@@ -510,9 +514,9 @@ for t_idx = 1:num_timepoints
                 end
             end
         end
-        
+
         layer_time = toc(layer_start);
-        fprintf('    - Completed condition "%s": 49 layers in %.1f sec (%.2f sec/layer)\n', condition, layer_time, layer_time/num_layers);
+        fprintf('    - Completed condition "%s": %d layers in %.1f sec (%.2f sec/layer)\n', condition, num_layers, layer_time, layer_time/num_layers);
 
         % Consolidate results from layer cells into main structures
         for layer_idx = 1:num_layers
@@ -526,12 +530,12 @@ for t_idx = 1:num_timepoints
             end
         end
     end  % end condition loop
-    
+
     timepoint_time = toc(timepoint_start);
     timepoint_times = [timepoint_times; timepoint_time]; % Record for ETA calculation
     fprintf('[Timepoint Complete] %d ms: processed 4 conditions in %.1f sec (%.1f min total)\n\n', ...
         current_time, timepoint_time, timepoint_time/60);
-        
+
 end  % end timepoint loop
 
 overall_time = toc(overall_start);
@@ -561,30 +565,30 @@ fprintf('========================================\n');
 % If we skipped RSA computation, we need to calculate t-tests from cached data
 if skip_rsa_computation
     fprintf('Computing t-tests from cached RSA values...\n');
-    
+
     for t_idx = 1:num_timepoints
         current_time = selected_times(t_idx);
-        
+
         if mod(t_idx, 25) == 0
             fprintf('  Processing timepoint %d/%d (%d ms)...\n', t_idx, num_timepoints, current_time);
         end
-        
+
         for cond_idx = 1:num_conditions
             condition = conditions{cond_idx};
-            
+
             for layer_idx = 1:num_layers
                 % Extract RSA values for this layer-condition-timepoint
                 layer_rsa_values = timecourse_RSA(:, layer_idx, cond_idx, t_idx);
                 valid_rhos = layer_rsa_values(layer_rsa_values ~= 0 & ~isnan(layer_rsa_values));
-                
+
                 if length(valid_rhos) >= 10
                     [~, p_val, ~, stats] = ttest(valid_rhos, 0, 'Tail', 'right');
                     mean_rho = mean(valid_rhos);
                     participant_count = length(valid_rhos);
-                    
+
                     % Store p-value
                     timecourse_pvals(1, layer_idx, cond_idx, t_idx) = p_val;
-                    
+
                     % Add to results table
                     new_row = {rsm_layers{layer_idx}, layer_idx, condition, current_time, ...
                                participant_count, stats.tstat, p_val, false, mean_rho, ...
@@ -594,7 +598,7 @@ if skip_rsa_computation
             end
         end
     end
-    
+
     fprintf('Statistics calculated from cached data!\n');
 end
 
@@ -634,12 +638,12 @@ for row_idx = 1:height(ttest_results)
     layer_num = ttest_results.LayerNumber(row_idx);
     condition_name = ttest_results.Condition{row_idx};
     timepoint = ttest_results.Timepoint_ms(row_idx);
-    
+
     % Find condition index
     cond_idx = find(strcmp(conditions, condition_name));
     % Find timepoint index
     t_idx = find(selected_times == timepoint);
-    
+
     if ~isempty(cond_idx) && ~isempty(t_idx)
         % Store corrected significance (1 if significant, original p-value if not)
         if fdr_significant(row_idx)
@@ -667,7 +671,7 @@ save(fullfile(result_dir, 'timecourse_RSA_results.mat'), ...
     'timecourse_RSA', 'timecourse_pvals', 'selected_times', 'conditions', ...
     'rsm_layers', 'significant_clusters', 'time_window');
 
-% Save detailed results table  
+% Save detailed results table
 writetable(ttest_results, fullfile(result_dir, 'RSA_timecourse_ttest_results.csv'));
 
 % Create time-course visualizations
@@ -682,98 +686,98 @@ fprintf('Results saved to: %s\n', result_dir);
 function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
     % Calculate ERP RSM for a specific timepoint using PRELOADED data
     % No disk I/O - data is already in memory!
-    
+
     % Extract preloaded data
     eeg_data = cached_erp.eeg_data;  % [channels x timepoints x bins]
     non_empty_bins = cached_erp.non_empty_bins;
-    
+
     % Time axis definition (175 timepoints from -100 to 600 ms)
     num_timepoints = 175;
     start_time = -100;
     end_time = 600;
     ERP_times = linspace(start_time, end_time, num_timepoints);
-    
+
     % Find the timepoint index
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
-    
+
     if abs(ERP_times(timepoint_idx) - timepoint_ms) > 2  % Allow 2ms tolerance
         error('Timepoint %d ms not found in ERP data (closest: %.1f ms)', timepoint_ms, ERP_times(timepoint_idx));
     end
-    
+
     % Extract data for this timepoint across all bins: [26 channels x bins]
-    timepoint_data = squeeze(eeg_data(:, timepoint_idx, :)); 
-    
+    timepoint_data = squeeze(eeg_data(:, timepoint_idx, :));
+
     % Apply normalization if available
     if exist('normalizers', 'var') && ~isempty(normalizers)
         % Apply basic z-score normalization per channel
         timepoint_data = zscore(timepoint_data, 0, 2); % normalize across bins for each channel
     end
-    
+
     % Calculate RSM using Spearman correlation
     RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
-    
+
     % Set diagonal to 1 (perfect self-similarity)
     RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
-    
+
     % Create bin mapping (these are the actual bin numbers from ERP file)
     bin_mapping = non_empty_bins;
 end
 
 function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_timepoint(participant, timepoint_ms, ~, normalizers)
     % Calculate ERP RSM for a specific timepoint and condition
-    
+
     % Load ERP data using EEGLAB/ERPLAB format
     erp_folder = 'D:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
     participant_file = sprintf('S%d.erp', participant);
-    
+
     % Check if file exists
     full_path = fullfile(erp_folder, participant_file);
     if ~exist(full_path, 'file')
         error('ERP file not found: %s', full_path);
     end
-    
+
     % Check if pop_loaderp function is available
     if exist('pop_loaderp', 'file') ~= 2
         error('pop_loaderp function not found. Please ensure ERPLAB is properly installed and initialized.');
     end
-    
+
     % Check if file exists
     full_path = fullfile(erp_folder, participant_file);
     if ~exist(full_path, 'file')
         error('ERP file not found: %s', full_path);
     end
-    
+
     try
         ERP = pop_loaderp('filename', participant_file, 'filepath', erp_folder);
     catch ME
         error('Failed to load ERP file %s: %s', participant_file, ME.message);
     end
-    
+
     % Identify non-empty bins
     non_empty_bins = find(arrayfun(@(x) any(ERP.bindata(:, :, x) ~= 0, 'all'), 1:ERP.nbin));
-    
+
     % Define the range of channels to use (4 to 29 = 26 channels)
     selected_channels = 4:29;
-    
+
     % Get ERP data: [channels x timepoints x bins]
     eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
-    
+
     % Time axis definition (175 timepoints from -100 to 600 ms)
     num_timepoints = 175;
     start_time = -100;
     end_time = 600;
     ERP_times = linspace(start_time, end_time, num_timepoints);
-    
+
     % Find the timepoint index
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
-    
+
     if abs(ERP_times(timepoint_idx) - timepoint_ms) > 2  % Allow 2ms tolerance
         error('Timepoint %d ms not found in ERP data (closest: %.1f ms)', timepoint_ms, ERP_times(timepoint_idx));
     end
-    
+
     % Extract data for this timepoint across all bins: [26 channels x bins]
-    timepoint_data = squeeze(eeg_data(:, timepoint_idx, :)); 
-    
+    timepoint_data = squeeze(eeg_data(:, timepoint_idx, :));
+
     % Apply normalization if available
     % Note: For time-course analysis, we use the overall normalization
     % calculated from the full time-condition data
@@ -781,14 +785,14 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_timepoint(participant,
         % Apply basic z-score normalization per channel
         timepoint_data = zscore(timepoint_data, 0, 2); % normalize across bins for each channel
     end
-    
+
     % Calculate RSM using Spearman correlation (keep as correlation, not dissimilarity)
     RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
-    
+
     % Keep as RSM (correlation matrix) to be consistent with CNN layer RSMs
     % Set diagonal to 1 (perfect self-similarity)
     RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
-    
+
     % Create bin mapping (these are the actual bin numbers from ERP file)
     bin_mapping = non_empty_bins;
 end
@@ -796,12 +800,12 @@ end
 function condition_indices = get_condition_indices(condition, bin_mapping)
     % Get indices for specific condition from bin mapping
     % bin_mapping contains the actual bin numbers from the ERP file
-    
+
     switch condition
         case 'good_attended'
             % Find bins in range 1-360
             condition_indices = find(bin_mapping >= 1 & bin_mapping <= 360);
-        case 'bad_attended' 
+        case 'bad_attended'
             % Find bins in range 721-1080
             condition_indices = find(bin_mapping >= 721 & bin_mapping <= 1080);
         case 'good_distracted'
@@ -817,7 +821,7 @@ end
 
 function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, condition_indices)
     % Get CNN RSM subset for specific condition
-    
+
     switch condition
         case 'good_attended'
             mapped_indices = bin_mapping(condition_indices);
@@ -825,7 +829,7 @@ function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, con
         case 'bad_attended'
             mapped_indices = bin_mapping(condition_indices) - 360;
             RSM_subset = RSM_images(mapped_indices, mapped_indices);
-        case 'good_distracted'  
+        case 'good_distracted'
             mapped_indices = bin_mapping(condition_indices) - 360;
             RSM_subset = RSM_images(mapped_indices, mapped_indices);
         case 'bad_distracted'
@@ -841,59 +845,59 @@ function significant_clusters = identify_significant_clusters(timecourse_RSA, ti
     % Identify clusters in FDR-corrected significance masks (post-hoc analysis)
     % NOTE: This does NOT perform permutation testing - it just finds
     % spatially connected regions in already-corrected p-values.
-    
+
     fprintf('  Identifying significant clusters in FDR-corrected results...\n');
-    
+
     num_conditions = size(timecourse_RSA, 3);
-    
+
     significant_clusters = struct();
-    
+
     % Perform cluster analysis for each condition
     for cond_idx = 1:num_conditions
         condition = conditions{cond_idx};
         fprintf('    Processing condition: %s\n', condition);
-        
+
         % Get p-values for this condition [layers x timepoints]
         cond_pvals = squeeze(timecourse_pvals(1, :, cond_idx, :));
-        
+
         % Threshold at p < 0.05
         sig_mask = cond_pvals < 0.05;
-        
+
         % Find connected components (clusters) in time-layer space
         clusters = find_clusters_2d(sig_mask);
-        
+
         significant_clusters.(condition) = clusters;
-        
+
         fprintf('    Found %d significant clusters\n', length(clusters));
     end
 end
 
 function clusters = find_clusters_2d(binary_mask)
     % Find connected components in 2D binary mask
-    
+
     [rows, cols] = size(binary_mask);
     visited = false(rows, cols);
     clusters = [];
     cluster_id = 0;
-    
+
     for i = 1:rows
         for j = 1:cols
             if binary_mask(i,j) && ~visited(i,j)
                 cluster_id = cluster_id + 1;
                 cluster_points = [];
                 stack = [i, j];
-                
+
                 while ~isempty(stack)
                     current = stack(end,:);
                     stack(end,:) = [];
-                    
+
                     r = current(1); c = current(2);
-                    
+
                     if r >= 1 && r <= rows && c >= 1 && c <= cols && ...
                        binary_mask(r,c) && ~visited(r,c)
                         visited(r,c) = true;
                         cluster_points = [cluster_points; r, c];
-                        
+
                         % Add 8-connected neighbors to stack
                         for dr = -1:1
                             for dc = -1:1
@@ -904,7 +908,7 @@ function clusters = find_clusters_2d(binary_mask)
                         end
                     end
                 end
-                
+
                 if ~isempty(cluster_points)
                     clusters(end+1).points = cluster_points;
                     clusters(end).size = size(cluster_points, 1);
@@ -917,21 +921,21 @@ end
 function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
     conditions, rsm_layers, ~, result_dir, ttest_results)
     % Create time-course RSA visualizations
-    
+
     fprintf('  Creating time-course visualizations...\n');
-    
+
     num_conditions = length(conditions);
-    
+
     % FIRST PASS: Calculate mean RSA for ALL conditions to find global min/max
     all_mean_rsa = cell(num_conditions, 1);
     global_min = inf;
     global_max = -inf;
-    
+
     for cond_idx = 1:num_conditions
         % Average across participants (excluding zeros)
         condition_data = timecourse_RSA(:, :, cond_idx, :);
         mean_rsa = zeros(size(condition_data, 2), size(condition_data, 4)); % [layers x timepoints]
-        
+
         for layer_idx = 1:size(condition_data, 2)
             for t_idx = 1:size(condition_data, 4)
                 % Get all participants' data for this layer-timepoint combination
@@ -944,9 +948,9 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
                 end
             end
         end
-        
+
         all_mean_rsa{cond_idx} = mean_rsa;
-        
+
         % Update global min/max (excluding NaN)
         valid_values = mean_rsa(~isnan(mean_rsa));
         if ~isempty(valid_values)
@@ -954,35 +958,35 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
             global_max = max(global_max, max(valid_values));
         end
     end
-    
+
     fprintf('  Global RSA range across all conditions: [%.6f, %.6f]\n', global_min, global_max);
-    
+
     % SECOND PASS: Create time-course plots for each condition with SAME color scale
     for cond_idx = 1:num_conditions
         condition = conditions{cond_idx};
         mean_rsa = all_mean_rsa{cond_idx};
-        
+
         % Create larger, publication-ready heatmap
         figure('Position', [100, 100, 1600, 900], 'Color', 'white');
         imagesc(selected_times, 1:length(rsm_layers), mean_rsa);
-        
+
         % Improved colorbar
         cb = colorbar;
         cb.FontSize = 14;
         cb.Label.String = 'RSA (Spearman \rho)';
         cb.Label.FontSize = 16;
-        
+
         % SET SAME COLOR LIMITS FOR ALL CONDITIONS
         caxis([global_min, global_max]);
-        
+
         xlabel('Time (ms)', 'FontSize', 18, 'FontWeight', 'bold');
         ylabel('CNN Layer', 'FontSize', 18, 'FontWeight', 'bold');
         title(sprintf('Time-Course RSA: %s', strrep(condition, '_', ' ')), 'FontSize', 20, 'FontWeight', 'bold');
         colormap('jet');
-        
+
         % Improve axis appearance
         set(gca, 'FontSize', 14, 'LineWidth', 1.5, 'Box', 'on');
-        
+
         % Add significance contours using FDR-corrected results
         sig_mask = create_significance_mask(ttest_results, condition, rsm_layers, selected_times, 'FDR');
         if any(sig_mask(:))  % Check if there are any significant results
@@ -990,45 +994,45 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
             contour(selected_times, 1:length(rsm_layers), double(sig_mask), [0.5 0.5], 'k-', 'LineWidth', 2.5);
             legend('RSA Values', 'Significant (FDR corrected)', 'Location', 'best', 'FontSize', 12);
         end
-        
+
         % Save high-resolution figure
         % saveas(gcf, fullfile(result_dir, sprintf('timecourse_RSA_%s.png', condition)));
         % saveas(gcf, fullfile(result_dir, sprintf('timecourse_RSA_%s.svg', condition)));  % Vector format
         close(gcf);
     end
-    
+
     % Create publication-ready combined plot with all conditions
     figure('Position', [50, 50, 2000, 1600], 'Color', 'white');
-    
+
     % Condition titles for display
     condition_titles = {'Good Attended', 'Bad Attended', 'Good Distracted', 'Bad Distracted'};
-    
+
     % Use tighter subplot spacing
     for cond_idx = 1:num_conditions
         % Create subplot with minimal spacing
         subplot(2, 2, cond_idx);
-        
+
         mean_rsa = all_mean_rsa{cond_idx};
-        
+
         imagesc(selected_times, 1:length(rsm_layers), mean_rsa);
-        
+
         % Improved colorbar
         cb = colorbar;
         cb.FontSize = 14;
         cb.Label.String = 'RSA (\rho)';
         cb.Label.FontSize = 15;
-        
+
         % SET SAME COLOR LIMITS FOR ALL SUBPLOTS
         caxis([global_min, global_max]);
-        
+
         xlabel('Time (ms)', 'FontSize', 16, 'FontWeight', 'bold');
-        ylabel('CNN Layer', 'FontSize', 16, 'FontWeight', 'bold');  
+        ylabel('CNN Layer', 'FontSize', 16, 'FontWeight', 'bold');
         title(condition_titles{cond_idx}, 'FontSize', 17, 'FontWeight', 'bold');
         colormap('jet');
-        
+
         % Improve axis appearance
         set(gca, 'FontSize', 13, 'LineWidth', 1.5, 'Box', 'on');
-        
+
         % Add significance contours using FDR-corrected results
         condition_name = conditions{cond_idx};
         sig_mask = create_significance_mask(ttest_results, condition_name, rsm_layers, selected_times, 'FDR');
@@ -1037,13 +1041,13 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
             contour(selected_times, 1:length(rsm_layers), double(sig_mask), [0.5 0.5], 'k-', 'LineWidth', 2.5);
         end
     end
-    
+
     % Adjust spacing between subplots - more conservative to avoid overlap
     set(gcf, 'Units', 'normalized');
     for cond_idx = 1:num_conditions
         subplot(2, 2, cond_idx);
         pos = get(gca, 'Position');
-        
+
         % Adjust based on position (top row vs bottom row)
         if cond_idx <= 2  % Top row
             pos(2) = pos(2) - 0.05;  % Move down more to create space for title
@@ -1052,22 +1056,22 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
             pos(2) = pos(2) - 0.04;  % Move down slightly
             pos(4) = pos(4) * 1.08;  % Slightly taller
         end
-        
+
         % Move left column to the left
         if mod(cond_idx, 2) == 1  % Left column (1 and 3)
             pos(1) = pos(1) - 0.01;  % Move left
         end
-        
+
         % Make wider (all subplots)
         pos(3) = pos(3) * 1.10;
-        
+
         set(gca, 'Position', pos);
     end
-    
+
     % Add main title with correct time range and proper spacing
     sgtitle({'FDR-Corrected RSA Results (All Conditions)', ...
              'Benjamini-Yekutieli correction (p < 0.05)'}, 'FontSize', 16, 'FontWeight', 'bold');
-    
+
     % Save in multiple formats for publication
     saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.png'));
     % saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.svg'));
@@ -1083,31 +1087,31 @@ end
 function sig_mask = create_significance_mask(ttest_results, condition_name, rsm_layers, selected_times, correction_type)
     % Create a 2D significance mask for plotting contours
     % Dimensions: [layers x timepoints]
-    
+
     num_layers = length(rsm_layers);
     num_timepoints = length(selected_times);
     sig_mask = false(num_layers, num_timepoints);
-    
+
     % Filter results for current condition
     condition_rows = strcmp(ttest_results.Condition, condition_name);
     condition_data = ttest_results(condition_rows, :);
-    
+
     % Choose significance column based on correction type
     if strcmpi(correction_type, 'FDR')
         sig_column = condition_data.Significant_FDR;
     else
         sig_column = condition_data.Significant;  % Bonferroni or uncorrected
     end
-    
+
     % Fill in significance mask
     for row_idx = 1:height(condition_data)
         layer_num = condition_data.LayerNumber(row_idx);
         timepoint = condition_data.Timepoint_ms(row_idx);
         is_significant = sig_column(row_idx);
-        
+
         % Find indices in arrays
         time_idx = find(selected_times == timepoint, 1);
-        
+
         if ~isempty(time_idx) && layer_num <= num_layers
             sig_mask(layer_num, time_idx) = is_significant;
         end
@@ -1118,7 +1122,7 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
     % Benjamini & Hochberg (1995) and Benjamini & Yekutieli (2001) FDR procedures
     % BH: For independent or positively correlated tests
     % BY: For dependent tests (more conservative)
-    
+
     if nargin < 2
         q = 0.05;
     end
@@ -1128,10 +1132,10 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
     if ~strcmpi(method, 'dep')
         error('Project standard is Benjamini-Yekutieli; method must be ''dep''.');
     end
-    
+
     pvals = pvals(:);
     s = length(pvals);
-    
+
     if s <= 1
         h = pvals <= q;
         crit_p = q;
@@ -1139,9 +1143,9 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
         adj_p = pvals;
         return;
     end
-    
+
     [pvals_sorted, sort_ids] = sort(pvals);
-    
+
     if strcmpi(method, 'dep')
         % Benjamini & Yekutieli (2001) procedure for dependent tests
         % Uses correction factor c(m) = sum(1/i) for i=1 to m
@@ -1154,17 +1158,17 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
         % Find critical value: p(i) <= (i/m) * q
         crit_p = pvals_sorted(find(pvals_sorted <= (1:s)' / s * q, 1, 'last'));
     end
-    
+
     if isempty(crit_p)
         crit_p = 0;
     end
-    
+
     h = pvals <= crit_p;
-    
+
     % Adjusted p-values
     adj_p = zeros(size(pvals));
     adj_p_sorted = zeros(size(pvals_sorted));
-    
+
     if strcmpi(method, 'dep')
         % BY adjusted p-values: multiply by c(m)
         adj_p_sorted(s) = min(pvals_sorted(s) * c_m, 1);
@@ -1178,9 +1182,9 @@ function [h, crit_p, adj_ci_cvrg, adj_p] = fdr_by(pvals, q, method)
             adj_p_sorted(i) = min(adj_p_sorted(i+1), pvals_sorted(i) * s / i);
         end
     end
-    
+
     adj_p(sort_ids) = adj_p_sorted;
     adj_p = min(adj_p, 1);  % Ensure adjusted p-values don't exceed 1
-    
+
     adj_ci_cvrg = 1 - q;
 end

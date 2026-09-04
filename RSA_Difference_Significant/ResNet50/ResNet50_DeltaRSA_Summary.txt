@@ -22,21 +22,21 @@ Significant Clusters:
     Timepoints: 152 - 175
     Size: 24 timepoints
     Mass: 73.47
-    P-value: 0.0150
+    P-value: 0.0171
 
   Cluster 2:
     Layer: 24
     Timepoints: 95 - 125
     Size: 31 timepoints
     Mass: 78.56
-    P-value: 0.0098
+    P-value: 0.0113
 
   Cluster 3:
     Layer: 41
     Timepoints: 148 - 175
     Size: 28 timepoints
     Mass: 72.21
-    P-value: 0.0172
+    P-value: 0.0196
 
 
 --- GOOD_DISTRACTED ---
@@ -49,14 +49,14 @@ Significant Clusters:
     Timepoints: 69 - 87
     Size: 19 timepoints
     Mass: 72.84
-    P-value: 0.0103
+    P-value: 0.0090
 
   Cluster 2:
     Layer: 48
     Timepoints: 144 - 166
     Size: 23 timepoints
     Mass: 58.38
-    P-value: 0.0374
+    P-value: 0.0376
 
 
 --- BAD_DISTRACTED ---
