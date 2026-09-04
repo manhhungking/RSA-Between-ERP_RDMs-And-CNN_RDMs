@@ -58,7 +58,12 @@ Pipeline figure: [Figures/Methodology/Pipeline.png](Figures/Methodology/Pipeline
 ├── IEEE_Access_EEG_CNN_corresponding.pdf
 ├── README.md
 ├── Figures/
-│   └── Methodology/
+│   ├── Methodology/
+│   └── Result/             # ERP waveform figures
+├── EEG_Preprocessing/
+│   ├── Code_Preprocess_EEG_data_Step1-2.m
+│   ├── Code_Preprocess_EEG_data_Step3.m
+│   └── plot_erp_midline_waveforms.m
 ├── Model_FineTuning/
 │   ├── AlexNet-ImageNet.ipynb
 │   ├── AlexNet-Places365.ipynb
@@ -148,7 +153,7 @@ You will run:
 
 ---
 
-### Step 1 — Preprocess EEG dataset 
+### Step 1 — Preprocess EEG dataset
 
 Before any RSA, preprocess EEG to ERP and export participant ERP files.
 
