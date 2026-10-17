@@ -7,34 +7,34 @@ Test Type: ONE-SIDED (Testing if Places365 > ImageNet)
 
 
 --- GOOD_ATTENDED ---
-Total clusters found: 64
+Total clusters found: 61
 Significant clusters (p < 0.05): 0
 
 No significant clusters found.
 
 --- BAD_ATTENDED ---
-Total clusters found: 75
+Total clusters found: 76
 Significant clusters (p < 0.05): 2
 
 Significant Clusters:
   Cluster 1:
     Layer: 2
-    Timepoints: 70 - 98
-    Size: 29 timepoints
-    Mass: 88.74
-    P-value: 0.0012
+    Timepoints: 70 - 97
+    Size: 28 timepoints
+    Mass: 84.46
+    P-value: 0.0044
 
   Cluster 2:
     Layer: 10
     Timepoints: 50 - 71
     Size: 22 timepoints
-    Mass: 63.05
-    P-value: 0.0136
+    Mass: 63.04
+    P-value: 0.0176
 
 
 --- GOOD_DISTRACTED ---
-Total clusters found: 40
-Significant clusters (p < 0.05): 4
+Total clusters found: 39
+Significant clusters (p < 0.05): 3
 
 Significant Clusters:
   Cluster 1:
@@ -42,39 +42,32 @@ Significant Clusters:
     Timepoints: 69 - 82
     Size: 14 timepoints
     Mass: 50.83
-    P-value: 0.0363
+    P-value: 0.0489
 
   Cluster 2:
     Layer: 5
-    Timepoints: 70 - 90
-    Size: 21 timepoints
-    Mass: 49.20
-    P-value: 0.0429
-
-  Cluster 3:
-    Layer: 5
-    Timepoints: 107 - 153
+    Timepoints: 106 - 152
     Size: 47 timepoints
     Mass: 128.28
-    P-value: 0.0000
+    P-value: 0.0002
 
-  Cluster 4:
+  Cluster 3:
     Layer: 9
-    Timepoints: 69 - 89
-    Size: 21 timepoints
-    Mass: 65.24
-    P-value: 0.0084
+    Timepoints: 69 - 88
+    Size: 20 timepoints
+    Mass: 63.40
+    P-value: 0.0177
 
 
 --- BAD_DISTRACTED ---
-Total clusters found: 60
+Total clusters found: 57
 Significant clusters (p < 0.05): 1
 
 Significant Clusters:
   Cluster 1:
     Layer: 4
-    Timepoints: 137 - 156
+    Timepoints: 136 - 155
     Size: 20 timepoints
     Mass: 52.95
-    P-value: 0.0285
+    P-value: 0.0370
 

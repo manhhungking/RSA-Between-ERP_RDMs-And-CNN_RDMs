@@ -849,7 +849,7 @@ function create_combined_visualization(cluster_results, times, layers, save_dir)
     %     'EdgeColor', 'black', 'LineWidth', 1.5, 'FitBoxToText', 'on');
 
     % Save combined figure
-    saveas(fig, fullfile(save_dir, 'cluster_permutation_combined_timeonly.png'));
+    % Generic combined-figure export removed; use the maintained model script.
     % saveas(fig, fullfile(save_dir, 'cluster_permutation_combined_timeonly.fig'));
     close(fig);
 

@@ -70,10 +70,10 @@ else
 end
 
 %% Configuration
-rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\AlexNet-ImageNet';
+rdm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RDM_files\AlexNet-ImageNet';
 
 % AlexNet convolutional layer files (5 layers)
-rsm_files = [
+rdm_files = [
     "features_0.mat",
     "features_3.mat",
     "features_6.mat",
@@ -81,7 +81,7 @@ rsm_files = [
     "features_10.mat",
 ];
 
-rsm_layers = [
+rdm_layers = [
     "features_0",
     "features_3",
     "features_6",
@@ -110,17 +110,18 @@ fprintf('Time-course RSA window: %d-%d ms (%d timepoints)\n', ...
 % Experimental conditions
 conditions = {'good_attended', 'bad_attended', 'good_distracted', 'bad_distracted'};
 num_conditions = length(conditions);
-num_layers = length(rsm_files);
+num_layers = length(rdm_files);
 num_participants = 34;
 
-%% Preload CNN RSMs
-fprintf('Preloading %d CNN RSM files into memory...\n', num_layers);
-rsm_data = cell(num_layers, 1);
+%% Preload CNN RDMs
+fprintf('Preloading %d CNN RDM files into memory...\n', num_layers);
+rdm_data = cell(num_layers, 1);
 for li = 1:num_layers
-    rsm_file_path = fullfile(rsm_dir, rsm_files{li});
-    mat_data = load(rsm_file_path);
+    rdm_file_path = fullfile(rdm_dir, rdm_files{li});
+    mat_data = load(rdm_file_path);
     mat_vars = fieldnames(mat_data);
-    rsm_data{li} = mat_data.(mat_vars{1});
+    rdm_data{li} = mat_data.(mat_vars{1}); % CNN RDM is stored directly.
+    rdm_data{li}(eye(size(rdm_data{li})) == 1) = 0;
 end
 fprintf('Preloading complete.\n');
 
@@ -130,7 +131,7 @@ fprintf('Preloading complete.\n');
 
 % Define canonical repository cache path
 rsa_cache_file = fullfile(repo_dir, 'RSA_Outputs', 'cache', ...
-    'RSA_timecourse_data_cache_alexnet_imagenet.mat');
+    'RSA_timecourse_data_cache_alexnet_imagenet_rdm.mat');
 if ~exist(fileparts(rsa_cache_file), 'dir'), mkdir(fileparts(rsa_cache_file)); end
 
 % Check if cached RSA data exists
@@ -249,6 +250,7 @@ for participant_idx = 6:39
         selected_channels = 4:29;
         eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
         erp_data_cache{p_idx}.eeg_data = eeg_data;
+        erp_data_cache{p_idx}.erp_times = double(ERP.times(:)');
         erp_data_cache{p_idx}.non_empty_bins = non_empty_bins;
         erp_data_cache{p_idx}.participant_id = participant_idx;
     catch ME
@@ -274,7 +276,7 @@ for t_idx = 1:num_timepoints
             t_idx, num_timepoints, current_time, 100*t_idx/num_timepoints);
     end
 
-    % Extract ERP RSMs for all participants
+    % Extract ERP RDMs for all participants
     erp_vecs = cell(num_participants, num_conditions);
     bin_mappings = cell(num_participants, 1);
 
@@ -284,7 +286,7 @@ for t_idx = 1:num_timepoints
             continue;
         end
 
-        [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(...
+        [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_from_cache(...
             erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
         bin_mappings{p_idx} = bin_mapping;
 
@@ -293,8 +295,8 @@ for t_idx = 1:num_timepoints
             if isempty(cond_indices)
                 erp_vecs{p_idx, cond_idx} = [];
             else
-                RSM_condition = RSM_timepoint(cond_indices, cond_indices);
-                erp_vecs{p_idx, cond_idx} = RSM_condition(tril(true(size(RSM_condition)), -1));
+                RDM_condition = RDM_timepoint(cond_indices, cond_indices);
+                erp_vecs{p_idx, cond_idx} = RDM_condition(tril(true(size(RDM_condition)), -1));
             end
         end
     end
@@ -304,14 +306,14 @@ for t_idx = 1:num_timepoints
         condition_name = conditions{cond_idx};  % Cache condition name
 
         parfor layer_idx = 1:num_layers
-            RSM_images = rsm_data{layer_idx};
+            RDM_images = rdm_data{layer_idx};
             participant_rhos = NaN(num_participants, 1);
 
             for participant_idx = 6:39
                 p_idx = participant_idx - 5;
                 try
-                    vec_RSM_erp = erp_vecs{p_idx, cond_idx};
-                    if isempty(vec_RSM_erp)
+                    vec_RDM_erp = erp_vecs{p_idx, cond_idx};
+                    if isempty(vec_RDM_erp)
                         continue;
                     end
 
@@ -319,13 +321,13 @@ for t_idx = 1:num_timepoints
 
                     % OPTIMIZATION: Call get_condition_indices once and reuse
                     cond_indices_local = get_condition_indices(condition_name, bin_mapping);
-                    RSM_images_condition = get_cnn_rsm_subset(RSM_images, ...
+                    RDM_images_condition = get_cnn_rdm_subset(RDM_images, ...
                         condition_name, bin_mapping, cond_indices_local);
-                    vec_RSM_cnn = RSM_images_condition(tril(true(size(RSM_images_condition)), -1));
+                    vec_RDM_cnn = RDM_images_condition(tril(true(size(RDM_images_condition)), -1));
 
-                    if ~isempty(vec_RSM_erp) && ~isempty(vec_RSM_cnn) && ...
-                            length(vec_RSM_erp) == length(vec_RSM_cnn)
-                        participant_rhos(p_idx) = corr(vec_RSM_erp, vec_RSM_cnn, ...
+                    if ~isempty(vec_RDM_erp) && ~isempty(vec_RDM_cnn) && ...
+                            length(vec_RDM_erp) == length(vec_RDM_cnn)
+                        participant_rhos(p_idx) = corr(vec_RDM_erp, vec_RDM_cnn, ...
                             'Type', 'Spearman', 'rows', 'complete');
                     end
                 catch
@@ -520,7 +522,7 @@ for cond_idx = 1:num_conditions
 
     % Skip individual visualization - only save combined figure at the end
     % create_cluster_visualization(observed_tvals, observed_clusters, significant_mask, ...
-    %     selected_times, rsm_layers, condition_name, result_dir);
+    %     selected_times, rdm_layers, condition_name, result_dir);
 end
 
 %% Save comprehensive results
@@ -530,13 +532,13 @@ fprintf('========================================\n');
 
 save(fullfile(result_dir, 'cluster_permutation_results.mat'), ...
     'cluster_results', 'NUM_PERMUTATIONS', 'CLUSTER_ALPHA', 'CLUSTER_P_THRESHOLD', ...
-    'MIN_CLUSTER_SIZE', 'conditions', 'selected_times', 'rsm_layers');
+    'MIN_CLUSTER_SIZE', 'conditions', 'selected_times', 'rdm_layers');
 
 % Create summary report
 create_summary_report(cluster_results, result_dir);
 
 % Create combined 4-panel figure
-create_combined_visualization(cluster_results, selected_times, rsm_layers, result_dir);
+create_combined_visualization(cluster_results, selected_times, rdm_layers, result_dir);
 
 fprintf('TIME-ONLY cluster-based permutation analysis complete!\n');
 fprintf('Results saved to: %s\n', result_dir);
@@ -545,16 +547,18 @@ fprintf('Results saved to: %s\n', result_dir);
 %  HELPER FUNCTIONS
 %% ============================================================================
 
-function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
-    % Calculate ERP RSM for a specific timepoint using PRELOADED data
+function [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
+    % Calculate ERP RDM for a specific timepoint using PRELOADED data
 
     eeg_data = cached_erp.eeg_data;
     non_empty_bins = cached_erp.non_empty_bins;
 
-    num_timepoints = 175;
-    start_time = -100;
-    end_time = 600;
-    ERP_times = linspace(start_time, end_time, num_timepoints);
+    % Use the time axis stored in the ERPset (250 Hz: -100:4:596 ms).
+    ERP_times = double(cached_erp.erp_times(:)');
+    if numel(ERP_times) ~= size(eeg_data, 2)
+        error('ERP time-axis length (%d) does not match data (%d samples).', ...
+            numel(ERP_times), size(eeg_data, 2));
+    end
 
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
 
@@ -568,8 +572,8 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp,
         timepoint_data = zscore(timepoint_data, 0, 2);
     end
 
-    RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
-    RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
+    RDM_timepoint = 1 - corr(timepoint_data, 'Type', 'Spearman'); % EEG RDM.
+    RDM_timepoint(eye(size(RDM_timepoint)) == 1) = 0;
     bin_mapping = non_empty_bins;
 end
 
@@ -590,22 +594,22 @@ function condition_indices = get_condition_indices(condition, bin_mapping)
     end
 end
 
-function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, condition_indices)
-    % Get CNN RSM subset for specific condition
+function RDM_subset = get_cnn_rdm_subset(RDM_images, condition, bin_mapping, condition_indices)
+    % Get CNN RDM subset for specific condition
 
     switch condition
         case 'good_attended'
             mapped_indices = bin_mapping(condition_indices);
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'bad_attended'
             mapped_indices = bin_mapping(condition_indices) - 360;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'good_distracted'
             mapped_indices = bin_mapping(condition_indices) - 360;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'bad_distracted'
             mapped_indices = bin_mapping(condition_indices) - 720;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         otherwise
             error('Unknown condition: %s', condition);
     end
@@ -671,7 +675,11 @@ function create_cluster_visualization(tvals, clusters, significant_mask, times, 
     layer_ticks = yticks;
     layer_ticks = layer_ticks(layer_ticks >= 1 & layer_ticks <= length(layers));
     yticks(unique([1, layer_ticks(:)', length(layers)]));
-    title({sprintf('TIME-ONLY Cluster Permutation Results: %s', strrep(condition, '_', ' ')), ...
+    condition_title = strrep(condition, '_', '-');
+    condition_title([1, strfind(condition_title, '-') + 1]) = ...
+        upper(condition_title([1, strfind(condition_title, '-') + 1]));
+    condition_title = [condition_title ' Condition'];
+    title({sprintf('TIME-ONLY Cluster Permutation Results: %s', condition_title), ...
            'Black horizontal lines = significant temporal clusters (within-layer)'}, ...
         'FontSize', 16, 'FontWeight', 'bold');
     colormap('jet');
@@ -739,10 +747,12 @@ function create_combined_visualization(cluster_results, times, layers, save_dir)
     % Create a single large figure with all 4 conditions (2x2 grid) - TIME-ONLY version
 
     conditions = {'good_attended', 'bad_attended', 'good_distracted', 'bad_distracted'};
-    titles = {'Good Attended', 'Bad Attended', 'Good Distracted', 'Bad Distracted'};
+    titles = {'Good-Attended Condition', 'Bad-Attended Condition', ...
+        'Good-Distracted Condition', 'Bad-Distracted Condition'};
 
     % Create large figure (publication quality)
-    fig = figure('Position', [100, 100, 2000, 1600], 'Color', 'white');
+    fig = figure('Position', [100, 100, 2000, 1050], 'Color', 'white');
+    layout = tiledlayout(fig, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
     USE_GLOBAL_SCALE = false;
 
@@ -759,7 +769,7 @@ function create_combined_visualization(cluster_results, times, layers, save_dir)
     end
 
     for ci = 1:4
-        subplot(2, 2, ci);
+        ax = nexttile(layout);
 
         condition = conditions{ci};
         if ~isfield(cluster_results, condition)
@@ -772,67 +782,42 @@ function create_combined_visualization(cluster_results, times, layers, save_dir)
         clusters = results.observed_clusters;
 
         % Plot t-values heatmap
-        imagesc(times, 1:length(layers), tvals);
-        colormap(jet);
+        imagesc(ax, times, 1:length(layers), tvals);
+        colormap(ax, jet);
 
         if USE_GLOBAL_SCALE
-            caxis([global_min, global_max]);
+            clim(ax, [global_min, global_max]);
         end
 
-        cb = colorbar;
+        cb = colorbar(ax);
         cb.Label.String = {'t-statistic', '(brain-CNN similarity)'};
-        cb.Label.FontSize = 15;
-        cb.FontSize = 14;
+        cb.Label.FontSize = 18;
+        cb.FontSize = 16;
 
-        title(titles{ci}, 'FontSize', 17, 'FontWeight', 'bold');
-        xlabel('Time (ms)', 'FontSize', 16, 'FontWeight', 'bold');
-        ylabel('CNN Layer', 'FontSize', 16, 'FontWeight', 'bold');
+        title(ax, titles{ci}, 'FontSize', 20, 'FontWeight', 'bold');
+        xlabel(ax, 'Time (ms)', 'FontSize', 20, 'FontWeight', 'bold');
+        ylabel(ax, 'CNN Layer', 'FontSize', 20, 'FontWeight', 'bold');
         % Always label the first and last CNN layers so the layer count is explicit.
-        layer_ticks = yticks;
+        layer_ticks = yticks(ax);
         layer_ticks = layer_ticks(layer_ticks >= 1 & layer_ticks <= length(layers));
-        yticks(unique([1, layer_ticks(:)', length(layers)]));
+        yticks(ax, unique([1, layer_ticks(:)', length(layers)]));
 
         % Overlay significant TIME-ONLY clusters
-        hold on;
+        hold(ax, 'on');
         for cluster_idx = 1:length(clusters)
             if sig_mask(cluster_idx)
                 layer_idx = clusters(cluster_idx).layer;
                 time_range = clusters(cluster_idx).time_range;
 
                 % Draw thick horizontal line
-                plot(times(time_range), [layer_idx layer_idx], 'k-', 'LineWidth', 3);
+                plot(ax, times(time_range), [layer_idx layer_idx], 'k-', 'LineWidth', 3);
             end
         end
-        hold off;
-
-        set(gca, 'FontSize', 13);
+        hold(ax, 'off');
+        set(ax, 'YDir', 'reverse', 'FontSize', 16, 'LineWidth', 2, ...
+            'YLim', [0.5 length(layers) + 0.5]);
+        xline(ax, 0, 'k--', 'LineWidth', 1.5);
     end
-
-    % Adjust spacing between subplots - more conservative to avoid overlap
-    set(gcf, 'Units', 'normalized');
-    for cond_idx = 1:4
-        subplot(2, 2, cond_idx);
-        pos = get(gca, 'Position');
-
-        % Adjust based on position (top row vs bottom row)
-        if cond_idx <= 2  % Top row
-            pos(2) = pos(2) - 0.05;  % Move down more to create space for title
-            pos(4) = pos(4) * 1.08;  % Slightly taller
-        else  % Bottom row
-            pos(2) = pos(2) - 0.04;  % Move down slightly
-            pos(4) = pos(4) * 1.08;  % Slightly taller
-        end
-
-        % Make wider (all subplots)
-        pos(3) = pos(3) * 1.10;
-
-        set(gca, 'Position', pos);
-    end
-
-    % Add super title with analysis details
-    sgtitle({'Time-point Cluster-based Permutation Test Results (All Conditions)', ...
-             'Black lines = significant clusters (p < 0.05, 10,000 permutations)'}, ...
-        'FontSize', 16, 'FontWeight', 'bold');
 
     % Add legend annotation
     % annotation('textbox', [0.02, 0.02, 0.3, 0.08], ...
@@ -847,7 +832,12 @@ function create_combined_visualization(cluster_results, times, layers, save_dir)
     %     'EdgeColor', 'black', 'LineWidth', 1.5, 'FitBoxToText', 'on');
 
     % Save combined figure
-    saveas(fig, fullfile(save_dir, 'cluster_permutation_combined_timeonly.png'));
+    output_file = fullfile(save_dir, ...
+        'alexnet_imagenet_cluster_permutation_combined_timeonly.png');
+    set(fig, 'PaperUnits', 'inches', ...
+        'PaperPosition', [0, 0, 5214 / 300, 2777 / 300], ...
+        'PaperSize', [5214 / 300, 2777 / 300], 'InvertHardcopy', 'off');
+    print(fig, output_file, '-dpng', '-r300');
     % saveas(fig, fullfile(save_dir, 'cluster_permutation_combined_timeonly.fig'));
     close(fig);
 

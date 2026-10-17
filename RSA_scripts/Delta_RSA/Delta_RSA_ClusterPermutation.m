@@ -5,7 +5,7 @@
 % Delta RSA = RSA_Places365 - RSA_ImageNet
 %
 % Statistical Method:
-% - One-sample t-test (test if Delta RSA ≠ 0)
+% - One-sample, one-sided t-test (test if Delta RSA > 0)
 % - Sign-flip permutation (10,000 permutations)
 % - 1D temporal clustering (within each layer)
 % - Cluster-level p-values (corrected for multiple comparisons)
@@ -32,6 +32,12 @@ NUM_PERMUTATIONS = 10000;    % Number of permutations for null distribution
 CLUSTER_ALPHA = 0.05;        % Initial threshold for forming clusters
 CLUSTER_P_THRESHOLD = 0.05;  % Final cluster-level significance threshold
 MIN_CLUSTER_SIZE = 2;        % Minimum cluster size in timepoints
+RNG_SEED = 20260907;         % Reproducible sign-flip schedule
+
+% Generate all random sign flips on the client before PARFOR. This makes
+% the parallel and serial branches use exactly the same one-sided test and
+% the same reproducible Monte Carlo samples.
+rng(RNG_SEED, 'twister');
 
 fprintf('=================================================================\n');
 fprintf('DELTA RSA ANALYSIS: Places365 vs ImageNet\n');
@@ -42,6 +48,7 @@ fprintf('Permutations: %d\n', NUM_PERMUTATIONS);
 fprintf('Cluster-forming threshold: p < %.3f\n', CLUSTER_ALPHA);
 fprintf('Cluster significance: p < %.3f\n', CLUSTER_P_THRESHOLD);
 fprintf('Minimum cluster size: %d timepoints\n', MIN_CLUSTER_SIZE);
+fprintf('Random seed: %d\n', RNG_SEED);
 fprintf('=================================================================\n\n');
 
 %% ============================================================================
@@ -270,6 +277,7 @@ for cond_idx = 1:num_conditions
     fprintf('  Step 3/5: Running %d permutations with parallel computing...\n', NUM_PERMUTATIONS);
 
     null_max_cluster_mass = zeros(NUM_PERMUTATIONS, 1);
+    sign_flip_matrix = 2 * (rand(NUM_PERMUTATIONS, num_participants) > 0.5) - 1;
 
     % Setup progress tracking for parallel
     if parallel_enabled
@@ -281,8 +289,8 @@ for cond_idx = 1:num_conditions
     tic;
     if parallel_enabled
         parfor perm = 1:NUM_PERMUTATIONS
-            % Sign-flip: randomly flip signs for each participant
-            sign_flips = 2 * (rand(num_participants, 1) > 0.5) - 1;
+            % Reproducible sign-flip for each participant
+            sign_flips = sign_flip_matrix(perm, :)';
             perm_data = delta_data .* sign_flips;
 
             % Calculate permuted t-statistics (VECTORIZED for speed)
@@ -295,9 +303,9 @@ for cond_idx = 1:num_conditions
             perm_tvals = (perm_means ./ (perm_stds ./ sqrt(squeeze(n_valid))));
             perm_tvals(isnan(perm_tvals)) = 0;
 
-            % Threshold permuted t-values
-            t_threshold = tinv(1 - CLUSTER_ALPHA/2, num_participants - 1);
-            perm_mask = abs(perm_tvals) > t_threshold;
+            % One-sided cluster-forming threshold: Delta RSA > 0.
+            t_threshold = tinv(1 - CLUSTER_ALPHA, num_participants - 1);
+            perm_mask = perm_tvals > t_threshold;
 
             % Find clusters in permuted data
             perm_clusters = find_clusters_timeonly(perm_mask);
@@ -310,7 +318,7 @@ for cond_idx = 1:num_conditions
                     start_tp = perm_clusters(ci).start_timepoint;
                     end_tp = perm_clusters(ci).end_timepoint;
                     cluster_tvals = perm_tvals(cluster_layer, start_tp:end_tp);
-                    perm_masses(ci) = sum(abs(cluster_tvals));
+                    perm_masses(ci) = sum(cluster_tvals);
                 end
                 null_max_cluster_mass(perm) = max(perm_masses);
             else
@@ -327,8 +335,8 @@ for cond_idx = 1:num_conditions
         % Serial version (fallback)
         fprintf('  Progress: ');
         for perm = 1:NUM_PERMUTATIONS
-            % Sign-flip: randomly flip signs for each participant
-            sign_flips = 2 * (rand(num_participants, 1) > 0.5) - 1;
+            % Use the same reproducible schedule as the parallel branch.
+            sign_flips = sign_flip_matrix(perm, :)';
             perm_data = delta_data .* sign_flips;
 
             % Calculate permuted t-statistics (VECTORIZED for speed)
@@ -379,7 +387,9 @@ for cond_idx = 1:num_conditions
 
     for ci = 1:length(observed_clusters)
         obs_mass = observed_clusters(ci).mass;
-        p_val = sum(null_max_cluster_mass >= obs_mass) / NUM_PERMUTATIONS;
+        % Add-one Monte Carlo correction: p-values are never spuriously 0.
+        p_val = (sum(null_max_cluster_mass >= obs_mass) + 1) / ...
+            (NUM_PERMUTATIONS + 1);
         observed_clusters(ci).pval = p_val;
     end
 
@@ -426,7 +436,7 @@ end
 result_file = fullfile(result_dir, sprintf('%s_DeltaRSA_ClusterPermutation_Results.mat', MODEL_NAME));
 save(result_file, 'cluster_results', 'delta_RSA', 'NUM_PERMUTATIONS', ...
     'CLUSTER_ALPHA', 'CLUSTER_P_THRESHOLD', 'MIN_CLUSTER_SIZE', ...
-    'conditions', 'selected_times', 'num_layers', '-v7.3');
+    'RNG_SEED', 'conditions', 'selected_times', 'num_layers', '-v7.3');
 
 fprintf('✓ Results saved to: %s\n', result_file);
 
@@ -548,7 +558,8 @@ function create_delta_rsa_visualization(cluster_results, times, num_layers, save
     % Create large figure (publication quality)
     fig = figure('Position', [100, 100, 2000, 1600], 'Color', 'white');
 
-    titles = {'Good Attended', 'Bad Attended', 'Good Distracted', 'Bad Distracted'};
+    titles = {'Good-Attended Condition', 'Bad-Attended Condition', ...
+        'Good-Distracted Condition', 'Bad-Distracted Condition'};
 
     for cond_idx = 1:length(conditions)
         condition_name = conditions{cond_idx};
@@ -641,7 +652,10 @@ function create_mean_rsa_timecourse(rsa_places, rsa_imagenet, delta_rsa, times, 
     % Panel 1: Mean RSA for Places365 and ImageNet
     % Panel 2: Delta RSA (Places365 - ImageNet) with significant clusters highlighted
 
-    titles = {'Good Attended', 'Bad Attended', 'Good Distracted', 'Bad Distracted'};
+    condition_titles = {'Good-Attended Condition', 'Bad-Attended Condition', ...
+        'Good-Distracted Condition', 'Bad-Distracted Condition'};
+    pair_labels = {'Good-attended', 'Bad-attended', ...
+        'Good-distracted', 'Bad-distracted'};
 
     for cond_idx = 1:length(conditions)
         condition_name = conditions{cond_idx};
@@ -709,7 +723,7 @@ function create_mean_rsa_timecourse(rsa_places, rsa_imagenet, delta_rsa, times, 
         % Styling
         xlabel('Time (ms)', 'FontSize', 16, 'FontWeight', 'bold');
         ylabel('Spearman''s ρ', 'FontSize', 16, 'FontWeight', 'bold');
-        title(sprintf('Mean RSA Timecourse: %s', titles{cond_idx}), ...
+        title(sprintf('Mean RSA Timecourse: %s', condition_titles{cond_idx}), ...
             'FontSize', 17, 'FontWeight', 'bold');
         legend({'', 'Places365', '', 'ImageNet'}, 'Location', 'best', ...
             'FontSize', 14, 'Box', 'off');
@@ -750,7 +764,7 @@ function create_mean_rsa_timecourse(rsa_places, rsa_imagenet, delta_rsa, times, 
         % Styling
         xlabel('Time (ms)', 'FontSize', 16, 'FontWeight', 'bold');
         ylabel('Δ Spearman''s ρ (Places365 - ImageNet)', 'FontSize', 16, 'FontWeight', 'bold');
-        title({sprintf('Difference: %s', titles{cond_idx}), ...
+        title({sprintf('Difference: %s', condition_titles{cond_idx}), ...
                sprintf('Mean Δ=%.4f | P365>ImgNet: %.1f%% | Sig.Clust: %d', ...
                        mean_delta, pct_places_better, length(sig_clusters))}, ...
             'FontSize', 13, 'FontWeight', 'bold');
@@ -764,7 +778,7 @@ function create_mean_rsa_timecourse(rsa_places, rsa_imagenet, delta_rsa, times, 
         hold off;
 
         % Super title
-        sgtitle(sprintf('%s: %s - Mean RSA Comparison', model_name, titles{cond_idx}), ...
+        sgtitle(sprintf('%s: %s – Mean RSA Comparison', model_name, condition_titles{cond_idx}), ...
             'FontSize', 18, 'FontWeight', 'bold');
 
         % Save figure
@@ -778,7 +792,7 @@ function create_mean_rsa_timecourse(rsa_places, rsa_imagenet, delta_rsa, times, 
 
     % Create layer-specific heatmap visualization
     create_layer_heatmap(rsa_places, rsa_imagenet, delta_rsa, times, num_layers, ...
-        save_dir, model_name, conditions, titles);
+        save_dir, model_name, conditions, pair_labels);
 end
 
 function create_layer_heatmap(rsa_places, rsa_imagenet, delta_rsa, times, num_layers, save_dir, model_name, conditions, titles)
@@ -860,7 +874,7 @@ function create_layer_heatmap(rsa_places, rsa_imagenet, delta_rsa, times, num_la
 
         xlabel('Time (ms)', 'FontSize', 12, 'FontWeight', 'bold');
         ylabel('Layer', 'FontSize', 12, 'FontWeight', 'bold');
-        title(sprintf('%s - Places365', titles{cond_idx}), 'FontSize', 13, 'FontWeight', 'bold');
+        title(sprintf('%s – Places365', titles{cond_idx}), 'FontSize', 13, 'FontWeight', 'bold');
         set(gca, 'FontSize', 11);
 
         % Row 2: ImageNet
@@ -897,7 +911,7 @@ function create_layer_heatmap(rsa_places, rsa_imagenet, delta_rsa, times, num_la
 
         xlabel('Time (ms)', 'FontSize', 12, 'FontWeight', 'bold');
         ylabel('Layer', 'FontSize', 12, 'FontWeight', 'bold');
-        title(sprintf('%s - ImageNet', titles{cond_idx}), 'FontSize', 13, 'FontWeight', 'bold');
+        title(sprintf('%s – ImageNet', titles{cond_idx}), 'FontSize', 13, 'FontWeight', 'bold');
         set(gca, 'FontSize', 11);
 
         % Row 3: Delta (Places - ImageNet)
@@ -918,7 +932,7 @@ function create_layer_heatmap(rsa_places, rsa_imagenet, delta_rsa, times, num_la
         caxis([-max_abs max_abs]);
         xlabel('Time (ms)', 'FontSize', 12, 'FontWeight', 'bold');
         ylabel('Layer', 'FontSize', 12, 'FontWeight', 'bold');
-        title(sprintf('%s - Δ (P365 - ImgNet)', titles{cond_idx}), 'FontSize', 13, 'FontWeight', 'bold');
+        title(sprintf('%s – Δ (P365 – ImageNet)', titles{cond_idx}), 'FontSize', 13, 'FontWeight', 'bold');
         set(gca, 'FontSize', 11);
     end
 

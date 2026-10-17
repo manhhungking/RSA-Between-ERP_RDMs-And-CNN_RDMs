@@ -29,10 +29,10 @@ else
 end
 
 %% Configuration
-rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\AlexNet-Places365';
+rdm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RDM_files\AlexNet-Places365';
 
 % AlexNet conv layer files (5 layers)
-rsm_files = [
+rdm_files = [
     "features_0.mat",
     "features_3.mat",
     "features_6.mat",
@@ -40,7 +40,7 @@ rsm_files = [
     "features_10.mat",
 ];
 
-rsm_layers = [
+rdm_layers = [
     "features_0",
     "features_3",
     "features_6",
@@ -69,20 +69,21 @@ fprintf('Time-course RSA window: %d-%d ms (%d timepoints)\n', ...
 % Experimental conditions
 conditions = {'good_attended', 'bad_attended', 'good_distracted', 'bad_distracted'};
 num_conditions = length(conditions);
-num_layers = length(rsm_files);
+num_layers = length(rdm_files);
 num_participants = 34; % participants 6-39
 
-%% Preload all CNN RSMs into memory (to avoid repeated disk I/O)
-fprintf('Preloading %d CNN RSM files into memory...\n', num_layers);
-rsm_data = cell(num_layers,1);
+%% Preload all CNN RDMs into memory (to avoid repeated disk I/O)
+fprintf('Preloading %d CNN RDM files into memory...\n', num_layers);
+rdm_data = cell(num_layers,1);
 for li = 1:num_layers
-    rsm_file_path = fullfile(rsm_dir, rsm_files{li});
-    mat_data = load(rsm_file_path);
+    rdm_file_path = fullfile(rdm_dir, rdm_files{li});
+    mat_data = load(rdm_file_path);
     mat_vars = fieldnames(mat_data);
     if isempty(mat_vars)
-        error('No variable found in %s', rsm_files{li});
+        error('No variable found in %s', rdm_files{li});
     end
-    rsm_data{li} = mat_data.(mat_vars{1});
+    rdm_data{li} = mat_data.(mat_vars{1}); % CNN RDM is stored directly.
+    rdm_data{li}(eye(size(rdm_data{li})) == 1) = 0;
 end
 fprintf('Preloading complete.\n');
 
@@ -93,7 +94,7 @@ timecourse_pvals = ones(num_participants, num_layers, num_conditions, num_timepo
 
 % Check if RSA cache already exists
 rsa_cache_file = fullfile(repo_dir, 'RSA_Outputs', 'cache', ...
-    'RSA_timecourse_data_cache_alexnet_places365.mat');
+    'RSA_timecourse_data_cache_alexnet_places365_rdm.mat');
 if ~exist(fileparts(rsa_cache_file), 'dir'), mkdir(fileparts(rsa_cache_file)); end
 skip_rsa_computation = false;
 
@@ -257,6 +258,7 @@ for participant_idx = 6:39
 
         % Store in cache
         erp_data_cache{p_idx}.eeg_data = eeg_data;
+        erp_data_cache{p_idx}.erp_times = double(ERP.times(:)');
         erp_data_cache{p_idx}.non_empty_bins = non_empty_bins;
         erp_data_cache{p_idx}.participant_id = participant_idx;
 
@@ -313,7 +315,7 @@ for t_idx = 1:num_timepoints
     % Extract ERP vectors for each participant and ALL conditions for this timepoint
     % Using PRELOADED data - no disk I/O needed!
     % Structure: erp_vecs{p_idx, cond_idx} contains vectorized lower-triangle for that participant and condition
-    fprintf('  - Extracting ERP RSMs from preloaded data for 34 participants...\n');
+    fprintf('  - Extracting ERP RDMs from preloaded data for 34 participants...\n');
     erp_vecs = cell(num_participants, num_conditions);
     bin_mappings = cell(num_participants,1); % store bin mapping per participant
     for participant_idx = 6:39
@@ -328,19 +330,19 @@ for t_idx = 1:num_timepoints
                 continue;
             end
 
-            % Extract RSM for this timepoint from cached data
-            [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
+            % Extract RDM for this timepoint from cached data
+            [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_from_cache(erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
             bin_mappings{p_idx} = bin_mapping;
 
-            % Extract vectors for ALL 4 conditions from this timepoint's RSM
+            % Extract vectors for ALL 4 conditions from this timepoint's RDM
             for cond_local = 1:num_conditions
                 cond_name = conditions{cond_local};
                 cond_indices = get_condition_indices(cond_name, bin_mapping);
                 if isempty(cond_indices)
                     erp_vecs{p_idx, cond_local} = [];
                 else
-                    RSM_condition = RSM_timepoint(cond_indices, cond_indices);
-                    erp_vecs{p_idx, cond_local} = RSM_condition(tril(true(size(RSM_condition)), -1));
+                    RDM_condition = RDM_timepoint(cond_indices, cond_indices);
+                    erp_vecs{p_idx, cond_local} = RDM_condition(tril(true(size(RDM_condition)), -1));
                 end
             end
         catch ME
@@ -367,8 +369,8 @@ for t_idx = 1:num_timepoints
                 % NO NEED for EEGLAB in workers - all data is preloaded!
                 % Workers only do numeric computation on preloaded data
 
-                % Use preloaded CNN RSM for current layer
-                RSM_images = rsm_data{layer_idx};
+                % Use preloaded CNN RDM for current layer
+                RDM_images = rdm_data{layer_idx};
 
                 % Initialize storage for current layer-condition-timepoint
                 participant_rhos_local = NaN(num_participants, 1);
@@ -377,8 +379,8 @@ for t_idx = 1:num_timepoints
                 for participant_idx = 6:39
                     p_idx = participant_idx - 5; % Convert to 1-based indexing
                     try
-                        vec_RSM_erp = erp_vecs{p_idx, cond_idx};
-                        if isempty(vec_RSM_erp)
+                        vec_RDM_erp = erp_vecs{p_idx, cond_idx};
+                        if isempty(vec_RDM_erp)
                             participant_rhos_local(p_idx) = NaN;
                             continue;
                         end
@@ -388,23 +390,23 @@ for t_idx = 1:num_timepoints
                             participant_rhos_local(p_idx) = NaN;
                             continue;
                         end
-                        % Use the helper to extract the correct subset from preloaded RSM
-                        RSM_images_condition = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, get_condition_indices(condition, bin_mapping));
-                        vec_RSM_cnn = RSM_images_condition(tril(true(size(RSM_images_condition)), -1));
+                        % Use the helper to extract the correct subset from preloaded RDM
+                        RDM_images_condition = get_cnn_rdm_subset(RDM_images, condition, bin_mapping, get_condition_indices(condition, bin_mapping));
+                        vec_RDM_cnn = RDM_images_condition(tril(true(size(RDM_images_condition)), -1));
 
-                        if ~isempty(vec_RSM_erp) && ~isempty(vec_RSM_cnn) && length(vec_RSM_erp) == length(vec_RSM_cnn)
+                        if ~isempty(vec_RDM_erp) && ~isempty(vec_RDM_cnn) && length(vec_RDM_erp) == length(vec_RDM_cnn)
                             if gpu_available
                                 % GPU-accelerated Spearman correlation
                                 % Rank transform on CPU (tiedrank is CPU-only)
-                                rank_erp = tiedrank(vec_RSM_erp);
-                                rank_cnn = tiedrank(vec_RSM_cnn);
+                                rank_erp = tiedrank(vec_RDM_erp);
+                                rank_cnn = tiedrank(vec_RDM_cnn);
                                 % Transfer to GPU and compute Pearson on ranks
                                 rank_erp_gpu = gpuArray(rank_erp);
                                 rank_cnn_gpu = gpuArray(rank_cnn);
                                 participant_rhos_local(p_idx) = gather(corr(rank_erp_gpu, rank_cnn_gpu, 'Type', 'Pearson'));
                             else
                                 % CPU-only Spearman
-                                participant_rhos_local(p_idx) = corr(vec_RSM_erp, vec_RSM_cnn, 'Type', 'Spearman', 'rows', 'complete');
+                                participant_rhos_local(p_idx) = corr(vec_RDM_erp, vec_RDM_cnn, 'Type', 'Spearman', 'rows', 'complete');
                             end
                         else
                             participant_rhos_local(p_idx) = NaN;
@@ -422,7 +424,7 @@ for t_idx = 1:num_timepoints
                     participant_count_local = length(valid_rhos_local);
                     layer_rhos_cell{layer_idx} = valid_rhos_local;
                     layer_stats_cell{layer_idx} = struct('pval', p_val_local, 'tstat', stats_local.tstat, 'meanrho', mean_rho_local, 'n', participant_count_local);
-                    layer_rows_cell{layer_idx} = {rsm_layers{layer_idx}, layer_idx, condition, current_time, participant_count_local, stats_local.tstat, p_val_local, false, mean_rho_local, time_window(1), time_window(2), NaN, false};
+                    layer_rows_cell{layer_idx} = {rdm_layers{layer_idx}, layer_idx, condition, current_time, participant_count_local, stats_local.tstat, p_val_local, false, mean_rho_local, time_window(1), time_window(2), NaN, false};
                 else
                     layer_rhos_cell{layer_idx} = [];
                     layer_stats_cell{layer_idx} = [];
@@ -435,14 +437,14 @@ for t_idx = 1:num_timepoints
                     fprintf('    Layer: %d/%d\n', layer_idx, num_layers);
                 end
                 % (existing sequential behavior using preloaded data)
-                RSM_images = rsm_data{layer_idx};
+                RDM_images = rdm_data{layer_idx};
 
                 participant_rhos_local = NaN(num_participants, 1);
                 for participant_idx = 6:39
                     p_idx = participant_idx - 5;
                     try
-                        vec_RSM_erp = erp_vecs{p_idx, cond_idx};
-                        if isempty(vec_RSM_erp)
+                        vec_RDM_erp = erp_vecs{p_idx, cond_idx};
+                        if isempty(vec_RDM_erp)
                             participant_rhos_local(p_idx) = NaN;
                             continue;
                         end
@@ -451,19 +453,19 @@ for t_idx = 1:num_timepoints
                             participant_rhos_local(p_idx) = NaN;
                             continue;
                         end
-                        RSM_images_condition = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, get_condition_indices(condition, bin_mapping));
-                        vec_RSM_cnn = RSM_images_condition(tril(true(size(RSM_images_condition)), -1));
-                        if ~isempty(vec_RSM_erp) && ~isempty(vec_RSM_cnn) && length(vec_RSM_erp) == length(vec_RSM_cnn)
+                        RDM_images_condition = get_cnn_rdm_subset(RDM_images, condition, bin_mapping, get_condition_indices(condition, bin_mapping));
+                        vec_RDM_cnn = RDM_images_condition(tril(true(size(RDM_images_condition)), -1));
+                        if ~isempty(vec_RDM_erp) && ~isempty(vec_RDM_cnn) && length(vec_RDM_erp) == length(vec_RDM_cnn)
                             if gpu_available
                                 % GPU-accelerated Spearman correlation
-                                rank_erp = tiedrank(vec_RSM_erp);
-                                rank_cnn = tiedrank(vec_RSM_cnn);
+                                rank_erp = tiedrank(vec_RDM_erp);
+                                rank_cnn = tiedrank(vec_RDM_cnn);
                                 rank_erp_gpu = gpuArray(rank_erp);
                                 rank_cnn_gpu = gpuArray(rank_cnn);
                                 participant_rhos_local(p_idx) = gather(corr(rank_erp_gpu, rank_cnn_gpu, 'Type', 'Pearson'));
                             else
                                 % CPU-only Spearman
-                                participant_rhos_local(p_idx) = corr(vec_RSM_erp, vec_RSM_cnn, 'Type', 'Spearman', 'rows', 'complete');
+                                participant_rhos_local(p_idx) = corr(vec_RDM_erp, vec_RDM_cnn, 'Type', 'Spearman', 'rows', 'complete');
                             end
                         else
                             participant_rhos_local(p_idx) = NaN;
@@ -479,7 +481,7 @@ for t_idx = 1:num_timepoints
                     participant_count_local = length(valid_rhos_local);
                     layer_rhos_cell{layer_idx} = valid_rhos_local;
                     layer_stats_cell{layer_idx} = struct('pval', p_val_local, 'tstat', stats_local.tstat, 'meanrho', mean_rho_local, 'n', participant_count_local);
-                    layer_rows_cell{layer_idx} = {rsm_layers{layer_idx}, layer_idx, condition, current_time, participant_count_local, stats_local.tstat, p_val_local, false, mean_rho_local, time_window(1), time_window(2), NaN, false};
+                    layer_rows_cell{layer_idx} = {rdm_layers{layer_idx}, layer_idx, condition, current_time, participant_count_local, stats_local.tstat, p_val_local, false, mean_rho_local, time_window(1), time_window(2), NaN, false};
                 else
                     layer_rhos_cell{layer_idx} = [];
                     layer_stats_cell{layer_idx} = [];
@@ -563,7 +565,7 @@ if skip_rsa_computation
                     timecourse_pvals(1, layer_idx, cond_idx, t_idx) = p_val;
 
                     % Add to results table
-                    new_row = {rsm_layers{layer_idx}, layer_idx, condition, current_time, ...
+                    new_row = {rdm_layers{layer_idx}, layer_idx, condition, current_time, ...
                                participant_count, stats.tstat, p_val, false, mean_rho, ...
                                time_window(1), time_window(2), NaN, false};
                     ttest_results = [ttest_results; new_row];
@@ -634,7 +636,7 @@ fprintf('For true permutation testing, use TimeOnly/TimeLayer/SlidingWindow scri
 
 % Find clusters in FDR-corrected significance masks (post-hoc, not permutation-based)
 significant_clusters = identify_significant_clusters(timecourse_RSA, timecourse_pvals, ...
-    selected_times, conditions, rsm_layers);
+    selected_times, conditions, rdm_layers);
 
 %% Save Results and Create Visualizations
 fprintf('Saving results and creating visualizations...\n');
@@ -642,33 +644,34 @@ fprintf('Saving results and creating visualizations...\n');
 % Save main results
 save(fullfile(result_dir, 'timecourse_RSA_results.mat'), ...
     'timecourse_RSA', 'timecourse_pvals', 'selected_times', 'conditions', ...
-    'rsm_layers', 'significant_clusters', 'time_window');
+    'rdm_layers', 'significant_clusters', 'time_window');
 
 % Save detailed results table
 writetable(ttest_results, fullfile(result_dir, 'RSA_timecourse_ttest_results.csv'));
 
 % Create time-course visualizations
 create_timecourse_visualizations(timecourse_RSA, timecourse_pvals, selected_times, ...
-    conditions, rsm_layers, significant_clusters, result_dir, ttest_results);
+    conditions, rdm_layers, significant_clusters, result_dir, ttest_results);
 
 fprintf('Time-course RSA analysis completed!\n');
 fprintf('Results saved to: %s\n', result_dir);
 
 %% Helper Functions
 
-function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
-    % Calculate ERP RSM for a specific timepoint using PRELOADED data
+function [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
+    % Calculate ERP RDM for a specific timepoint using PRELOADED data
     % No disk I/O - data is already in memory!
 
     % Extract preloaded data
     eeg_data = cached_erp.eeg_data;  % [channels x timepoints x bins]
     non_empty_bins = cached_erp.non_empty_bins;
 
-    % Time axis definition (175 timepoints from -100 to 600 ms)
-    num_timepoints = 175;
-    start_time = -100;
-    end_time = 600;
-    ERP_times = linspace(start_time, end_time, num_timepoints);
+    % Use the time axis stored in the ERPset (250 Hz: -100:4:596 ms).
+    ERP_times = double(cached_erp.erp_times(:)');
+    if numel(ERP_times) ~= size(eeg_data, 2)
+        error('ERP time-axis length (%d) does not match data (%d samples).', ...
+            numel(ERP_times), size(eeg_data, 2));
+    end
 
     % Find the timepoint index
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
@@ -686,18 +689,18 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp,
         timepoint_data = zscore(timepoint_data, 0, 2); % normalize across bins for each channel
     end
 
-    % Calculate RSM using Spearman correlation
-    RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
+    % Calculate RDM using Spearman correlation
+    RDM_timepoint = 1 - corr(timepoint_data, 'Type', 'Spearman'); % EEG RDM.
 
     % Set diagonal to 1 (perfect self-similarity)
-    RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
+    RDM_timepoint(eye(size(RDM_timepoint)) == 1) = 0;
 
     % Create bin mapping (these are the actual bin numbers from ERP file)
     bin_mapping = non_empty_bins;
 end
 
-function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_timepoint(participant, timepoint_ms, ~, normalizers)
-    % Calculate ERP RSM for a specific timepoint and condition
+function [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_timepoint(participant, timepoint_ms, ~, normalizers)
+    % Calculate ERP RDM for a specific timepoint and condition
 
     % Load ERP data using EEGLAB/ERPLAB format
     erp_folder = 'D:\Oulun\Summer Internship\N300 1\ERP_real_world(8)';
@@ -735,11 +738,12 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_timepoint(participant,
     % Get ERP data: [channels x timepoints x bins]
     eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
 
-    % Time axis definition (175 timepoints from -100 to 600 ms)
-    num_timepoints = 175;
-    start_time = -100;
-    end_time = 600;
-    ERP_times = linspace(start_time, end_time, num_timepoints);
+    % Use the exact time axis stored in the ERPset.
+    ERP_times = double(ERP.times(:)');
+    if numel(ERP_times) ~= size(eeg_data, 2)
+        error('ERP time-axis length (%d) does not match data (%d samples).', ...
+            numel(ERP_times), size(eeg_data, 2));
+    end
 
     % Find the timepoint index
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
@@ -759,12 +763,12 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_timepoint(participant,
         timepoint_data = zscore(timepoint_data, 0, 2); % normalize across bins for each channel
     end
 
-    % Calculate RSM using Spearman correlation (keep as correlation, not dissimilarity)
-    RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
+    % Calculate RDM using Spearman correlation (keep as correlation, not dissimilarity)
+    RDM_timepoint = 1 - corr(timepoint_data, 'Type', 'Spearman'); % EEG RDM.
 
-    % Keep as RSM (correlation matrix) to be consistent with CNN layer RSMs
+    % Keep as RDM (correlation matrix) to be consistent with CNN layer RDMs
     % Set diagonal to 1 (perfect self-similarity)
-    RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
+    RDM_timepoint(eye(size(RDM_timepoint)) == 1) = 0;
 
     % Create bin mapping (these are the actual bin numbers from ERP file)
     bin_mapping = non_empty_bins;
@@ -792,29 +796,29 @@ function condition_indices = get_condition_indices(condition, bin_mapping)
     end
 end
 
-function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, condition_indices)
-    % Get CNN RSM subset for specific condition
+function RDM_subset = get_cnn_rdm_subset(RDM_images, condition, bin_mapping, condition_indices)
+    % Get CNN RDM subset for specific condition
 
     switch condition
         case 'good_attended'
             mapped_indices = bin_mapping(condition_indices);
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'bad_attended'
             mapped_indices = bin_mapping(condition_indices) - 360;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'good_distracted'
             mapped_indices = bin_mapping(condition_indices) - 360;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'bad_distracted'
             mapped_indices = bin_mapping(condition_indices) - 720;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         otherwise
             error('Unknown condition: %s', condition);
     end
 end
 
 function significant_clusters = identify_significant_clusters(timecourse_RSA, timecourse_pvals, ...
-    selected_times, conditions, rsm_layers)
+    selected_times, conditions, rdm_layers)
     % Identify clusters in FDR-corrected significance masks (post-hoc analysis)
     % NOTE: This does NOT perform permutation testing - it just finds
     % spatially connected regions in already-corrected p-values.
@@ -892,7 +896,7 @@ function clusters = find_clusters_2d(binary_mask)
 end
 
 function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
-    conditions, rsm_layers, ~, result_dir, ttest_results)
+    conditions, rdm_layers, ~, result_dir, ttest_results)
     % Create time-course RSA visualizations
 
     fprintf('  Creating time-course visualizations...\n');
@@ -934,122 +938,55 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
 
     fprintf('  Global RSA range across all conditions: [%.6f, %.6f]\n', global_min, global_max);
 
-    % SECOND PASS: Create time-course plots for each condition with SAME color scale
-    for cond_idx = 1:num_conditions
-        condition = conditions{cond_idx};
-        mean_rsa = all_mean_rsa{cond_idx};
+    condition_titles = {'Good-Attended Condition', 'Bad-Attended Condition', ...
+        'Good-Distracted Condition', 'Bad-Distracted Condition'};
 
-        % Create larger, publication-ready heatmap
-        figure('Position', [100, 100, 1600, 900], 'Color', 'white');
-        imagesc(selected_times, 1:length(rsm_layers), mean_rsa);
+    % Create the single publication-ready combined plot. Do not create the
+    % obsolete generic figure or four unused condition-only figures.
+    fig = figure('Position', [50, 50, 2000, 1050], 'Color', 'white');
+    layout = tiledlayout(fig, 2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+    for cond_idx = 1:num_conditions
+        ax = nexttile(layout, cond_idx);
+        mean_rsa = all_mean_rsa{cond_idx};
+        imagesc(ax, selected_times, 1:length(rdm_layers), mean_rsa);
 
         % Improved colorbar
-        cb = colorbar;
-        cb.FontSize = 14;
-        cb.Label.String = 'RSA (Spearman \rho)';
-        cb.Label.FontSize = 16;
-
-        % SET SAME COLOR LIMITS FOR ALL CONDITIONS
-        caxis([global_min, global_max]);
-
-        xlabel('Time (ms)', 'FontSize', 18, 'FontWeight', 'bold');
-        ylabel('CNN Layer', 'FontSize', 18, 'FontWeight', 'bold');
-        title(sprintf('Time-Course RSA: %s', strrep(condition, '_', ' ')), 'FontSize', 20, 'FontWeight', 'bold');
-        colormap('jet');
-
-        % Improve axis appearance
-        set(gca, 'FontSize', 14, 'LineWidth', 1.5, 'Box', 'on');
-
-        % Add significance contours using FDR-corrected results
-        sig_mask = create_significance_mask(ttest_results, condition, rsm_layers, selected_times, 'FDR');
-        if any(sig_mask(:))  % Check if there are any significant results
-            hold on;
-            contour(selected_times, 1:length(rsm_layers), double(sig_mask), [0.5 0.5], 'k-', 'LineWidth', 2.5);
-            legend('RSA Values', 'Significant (FDR corrected)', 'Location', 'best', 'FontSize', 12);
-        end
-
-        % Save high-resolution figure
-        % saveas(gcf, fullfile(result_dir, sprintf('timecourse_RSA_%s.png', condition)));
-        % saveas(gcf, fullfile(result_dir, sprintf('timecourse_RSA_%s.svg', condition)));  % Vector format
-        close(gcf);
-    end
-
-    % Create publication-ready combined plot with all conditions
-    figure('Position', [50, 50, 2000, 1600], 'Color', 'white');
-
-    % Condition titles for display
-    condition_titles = {'Good Attended', 'Bad Attended', 'Good Distracted', 'Bad Distracted'};
-
-    % Use tighter subplot spacing
-    for cond_idx = 1:num_conditions
-        % Create subplot with minimal spacing
-        subplot(2, 2, cond_idx);
-
-        mean_rsa = all_mean_rsa{cond_idx};
-
-        imagesc(selected_times, 1:length(rsm_layers), mean_rsa);
-
-        % Improved colorbar
-        cb = colorbar;
-        cb.FontSize = 14;
+        cb = colorbar(ax);
+        cb.FontSize = 16;
         cb.Label.String = 'RSA (\rho)';
-        cb.Label.FontSize = 15;
+        cb.Label.FontSize = 18;
 
         % SET SAME COLOR LIMITS FOR ALL SUBPLOTS
-        caxis([global_min, global_max]);
+        clim(ax, [global_min, global_max]);
 
-        xlabel('Time (ms)', 'FontSize', 16, 'FontWeight', 'bold');
-        ylabel('CNN Layer', 'FontSize', 16, 'FontWeight', 'bold');
-        title(condition_titles{cond_idx}, 'FontSize', 17, 'FontWeight', 'bold');
-        colormap('jet');
+        xlabel('Time (ms)', 'FontSize', 20, 'FontWeight', 'bold');
+        ylabel('CNN Layer', 'FontSize', 20, 'FontWeight', 'bold');
+        title(condition_titles{cond_idx}, 'FontSize', 20, 'FontWeight', 'bold');
+        colormap(ax, jet);
 
         % Improve axis appearance
-        set(gca, 'FontSize', 13, 'LineWidth', 1.5, 'Box', 'on');
+        set(ax, 'YDir', 'reverse', 'FontSize', 16, 'LineWidth', 2, 'Box', 'on');
+        layer_ticks = yticks(ax);
+        layer_ticks = layer_ticks(layer_ticks >= 1 & layer_ticks <= length(rdm_layers));
+        yticks(ax, unique([1, layer_ticks(:)', length(rdm_layers)]));
 
         % Add significance contours using FDR-corrected results
         condition_name = conditions{cond_idx};
-        sig_mask = create_significance_mask(ttest_results, condition_name, rsm_layers, selected_times, 'FDR');
+        sig_mask = create_significance_mask(ttest_results, condition_name, rdm_layers, selected_times, 'FDR');
         if any(sig_mask(:))  % Check if there are any significant results
-            hold on;
-            contour(selected_times, 1:length(rsm_layers), double(sig_mask), [0.5 0.5], 'k-', 'LineWidth', 2.5);
+            hold(ax, 'on');
+            contour(ax, selected_times, 1:length(rdm_layers), double(sig_mask), [0.5 0.5], 'k-', 'LineWidth', 2.5);
+            hold(ax, 'off');
         end
     end
 
-    % Adjust spacing between subplots - more conservative to avoid overlap
-    set(gcf, 'Units', 'normalized');
-    for cond_idx = 1:num_conditions
-        subplot(2, 2, cond_idx);
-        pos = get(gca, 'Position');
-
-        % Adjust based on position (top row vs bottom row)
-        if cond_idx <= 2  % Top row
-            pos(2) = pos(2) - 0.05;  % Move down more to create space for title
-            pos(4) = pos(4) * 1.08;  % Slightly taller
-        else  % Bottom row
-            pos(2) = pos(2) - 0.04;  % Move down slightly
-            pos(4) = pos(4) * 1.08;  % Slightly taller
-        end
-
-        % Move left column to the left
-        if mod(cond_idx, 2) == 1  % Left column (1 and 3)
-            pos(1) = pos(1) - 0.01;  % Move left
-        end
-
-        % Make wider (all subplots)
-        pos(3) = pos(3) * 1.10;
-
-        set(gca, 'Position', pos);
-    end
-
-    % Add main title with correct time range and proper spacing
-    sgtitle({'FDR-Corrected RSA Results (All Conditions)', ...
-             'Benjamini-Yekutieli correction (p < 0.05)'}, 'FontSize', 16, 'FontWeight', 'bold');
-
-    % Save in multiple formats for publication
-    saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.png'));
-    % saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.svg'));
-    % print(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.tiff'), '-dtiff', '-r300');  % 300 DPI TIFF
-    close(gcf);
+    output_file = fullfile(result_dir, ...
+        'AlexNet_Places365_timecourse_RSA_all_conditions.png');
+    exportgraphics(fig, output_file, 'Resolution', 300, ...
+        'BackgroundColor', 'white');
+    close(fig);
+    fprintf('  Canonical FDR figure saved to: %s\n', output_file);
 end
 
 function result = find_indices_in_range(bin_mapping, first, last)
@@ -1057,11 +994,11 @@ function result = find_indices_in_range(bin_mapping, first, last)
     result = find(bin_mapping >= first & bin_mapping <= last);
 end
 
-function sig_mask = create_significance_mask(ttest_results, condition_name, rsm_layers, selected_times, correction_type)
+function sig_mask = create_significance_mask(ttest_results, condition_name, rdm_layers, selected_times, correction_type)
     % Create a 2D significance mask for plotting contours
     % Dimensions: [layers x timepoints]
 
-    num_layers = length(rsm_layers);
+    num_layers = length(rdm_layers);
     num_timepoints = length(selected_times);
     sig_mask = false(num_layers, num_timepoints);
 

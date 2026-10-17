@@ -8,6 +8,16 @@
 __pycache__/
 *.pyc
 
+# Local MATLAB/Jupyter/Codex runtime artifacts (never analysis inputs).
+RSA_Outputs/matlab_jobs/
+.matlab_parallel_jobs/
+.jupyter_runtime_umap/
+**/.ipynb_checkpoints/
+*.asv
+*.m~
+matlab_crash_dump.*
+java.log
+
 # Reproducible tabular result exports are not versioned.
 RSA_Outputs/**/*.csv
 RSA_Difference_Significant/**/*.csv

@@ -999,7 +999,7 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
     end
 
     sgtitle('Time-Course RSA Results (N300: 250-350ms)', 'FontSize', 18);
-    saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.png'));
+    % Generic combined-figure export removed; use the maintained FDR script.
     close(gcf);
 end
 

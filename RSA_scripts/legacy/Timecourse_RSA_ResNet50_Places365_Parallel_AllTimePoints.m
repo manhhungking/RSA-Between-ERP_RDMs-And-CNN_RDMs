@@ -1125,7 +1125,7 @@ function create_timecourse_visualizations(timecourse_RSA, ~, selected_times, ...
              'Benjamini-Yekutieli correction (p < 0.05)'}, 'FontSize', 16, 'FontWeight', 'bold');
 
     % Save in multiple formats for publication
-    saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.png'));
+    % Generic combined-figure export removed; use the maintained FDR script.
     % saveas(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.svg'));
     % print(gcf, fullfile(result_dir, 'timecourse_RSA_all_conditions.tiff'), '-dtiff', '-r300');  % 300 DPI TIFF
     close(gcf);

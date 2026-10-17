@@ -8,11 +8,19 @@ script_dir = fileparts(mfilename('fullpath'));
 repo_dir = fileparts(fileparts(script_dir));
 result_dir = fullfile(repo_dir, 'RSA_Outputs', 'ResNet50-Places365', ...
     'ResNet50-Timecourse-ClusterPermutation-TimeOnly');
-load(fullfile(result_dir, 'cluster_permutation_results.mat'));
+saved = load(fullfile(result_dir, 'cluster_permutation_results.mat'));
+if isfield(saved, 'rdm_layers')
+    layer_names = saved.rdm_layers;
+elseif isfield(saved, 'rsm_layers')
+    % Backward compatibility with results produced before the RDM migration.
+    layer_names = saved.rsm_layers;
+else
+    error('No CNN layer-name variable found in the saved cluster results.');
+end
 
 % Call the visualization function
 fprintf('Regenerating combined 4-condition figure...\n');
-create_combined_visualization(cluster_results, selected_times, rsm_layers, result_dir);
+create_combined_visualization(saved.cluster_results, saved.selected_times, layer_names, result_dir);
 fprintf('Done! Check: %s\n', result_dir);
 
 %% Copy of the visualization function (from main script)
@@ -20,7 +28,8 @@ function create_combined_visualization(cluster_results, times, layers, save_dir)
     % Create a single large figure with all 4 conditions (2x2 grid)
 
     conditions = {'good_attended', 'good_distracted', 'bad_attended', 'bad_distracted'};
-    titles = {'Good Attended', 'Good Distracted', 'Bad Attended', 'Bad Distracted'};
+    titles = {'Good-Attended Condition', 'Good-Distracted Condition', ...
+        'Bad-Attended Condition', 'Bad-Distracted Condition'};
 
     % Create large figure (publication quality)
     fig = figure('Position', [100, 100, 2000, 1600], 'Color', 'white');

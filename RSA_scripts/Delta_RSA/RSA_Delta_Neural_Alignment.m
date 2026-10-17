@@ -1,15 +1,16 @@
-%% Delta RSA Analysis & Neural Alignment Score (NAS)
-% Generates Figures 5, 6, 7 from the paper and computes Table 2 (NAS)
+%% Delta RSA Analysis and RSA Summary Metrics
+% Generates the Delta RSA figures and reports Peak RSA and significant
+% cluster coverage.
 %
 % Delta RSA (Eq. 4):
 %   Δρ_m(s,c,l,t) = ρ_{m,Places365}(s,c,l,t) - ρ_{m,ImageNet}(s,c,l,t)
 %   Positive = stronger EEG-CNN alignment for Places365-pretrained model
 %   Negative = stronger alignment for ImageNet-pretrained model
 %
-% Neural Alignment Metrics (Eqs. 5-8):
+% RSA summary metrics:
 %   Peak RSA (ρ*_m)                - max grand-avg RSA, post-stim window
-%   Cluster Coverage (φ_m)         - proportion of (layer×condition×timepoint) triples in a sig cluster
-%   NAS_m = 0.5 × (norm(ρ*) + norm(φ)) ∈ [0, 1]
+%   Cluster Coverage (φ_m)         - proportion of post-stimulus
+%                                      (layer×condition×timepoint) entries in a sig cluster
 %
 % Prerequisites:
 %   - All 6 RSA cache files must exist (RSA_timecourse_data_cache_*.mat)
@@ -28,6 +29,7 @@ REPO_DIR        = fileparts(fileparts(SCRIPT_DIR));
 RSA_OUTPUTS_DIR = fullfile(REPO_DIR, 'RSA_Outputs');
 CACHE_DIR       = fullfile(RSA_OUTPUTS_DIR, 'cache');
 FIGURES_DIR     = fullfile(RSA_OUTPUTS_DIR, 'DeltaRSA');
+DELTA_CLUSTER_DIR = fullfile(REPO_DIR, 'RSA_Difference_Significant');
 
 if ~exist(FIGURES_DIR, 'dir')
     mkdir(FIGURES_DIR);
@@ -36,22 +38,24 @@ end
 ARCHITECTURES    = {'AlexNet', 'ResNet18', 'ResNet50'};
 DATASETS         = {'Places365', 'ImageNet'};
 CONDITIONS       = {'good_attended', 'bad_attended', 'good_distracted', 'bad_distracted'};
-CONDITION_LABELS = {'Good Attended', 'Bad Attended', 'Good Distracted', 'Bad Distracted'};
+CONDITION_LABELS = {'Good-attended', 'Bad-attended', ...
+    'Good-distracted', 'Bad-distracted'};
 
 % Time axis: -100 to 596 ms at 4 ms resolution (175 timepoints)
 TIME_AXIS        = -100:4:596;
 NUM_TIMEPOINTS   = length(TIME_AXIS);   % 175
 NUM_PARTICIPANTS = 34;
-POST_STIM_MASK   = TIME_AXIS >= 0;      % For peak RSA computation (Eq. 5)
+POST_STIM_MASK   = TIME_AXIS >= 0;      % Peak RSA and cluster-coverage window
 
 % Permutation test parameters (matching individual model scripts)
 NUM_PERMUTATIONS    = 10000;
 CLUSTER_ALPHA       = 0.05;   % Uncorrected threshold for cluster forming
 CLUSTER_P_THRESHOLD = 0.05;   % Cluster-level significance
 MIN_CLUSTER_SIZE    = 2;      % Minimum timepoints per cluster
+USE_STANDARDIZED_DELTA_RESULTS = true; % Reuse the Table 3 permutation outputs
 
 fprintf('=================================================================\n');
-fprintf('DELTA RSA ANALYSIS & NEURAL ALIGNMENT SCORE\n');
+fprintf('DELTA RSA ANALYSIS AND RSA SUMMARY METRICS\n');
 fprintf('=================================================================\n');
 fprintf('Output directory: %s\n', FIGURES_DIR);
 fprintf('Architectures   : %s\n', strjoin(ARCHITECTURES, ', '));
@@ -63,21 +67,30 @@ fprintf('=================================================================\n\n')
 %% ============================================================================
 
 % Cache files (in RSA_Outputs/cache)
-CACHE_FILES.AlexNet.Places365  = 'RSA_timecourse_data_cache_alexnet_places365.mat';
-CACHE_FILES.AlexNet.ImageNet   = 'RSA_timecourse_data_cache_alexnet_imagenet.mat';
-CACHE_FILES.ResNet18.Places365 = 'RSA_timecourse_data_cache_resnet18_places365.mat';
-CACHE_FILES.ResNet18.ImageNet  = 'RSA_timecourse_data_cache_resnet18_imagenet.mat';
-CACHE_FILES.ResNet50.Places365 = 'RSA_timecourse_data_cache_resnet50_places365.mat';
-CACHE_FILES.ResNet50.ImageNet  = 'RSA_timecourse_data_cache_resnet50_imagenet.mat';
+CACHE_FILES.AlexNet.Places365  = 'RSA_timecourse_data_cache_alexnet_places365_rdm.mat';
+CACHE_FILES.AlexNet.ImageNet   = 'RSA_timecourse_data_cache_alexnet_imagenet_rdm.mat';
+CACHE_FILES.ResNet18.Places365 = 'RSA_timecourse_data_cache_resnet18_places365_rdm.mat';
+CACHE_FILES.ResNet18.ImageNet  = 'RSA_timecourse_data_cache_resnet18_imagenet_rdm.mat';
+CACHE_FILES.ResNet50.Places365 = 'RSA_timecourse_data_cache_resnet50_places365_rdm.mat';
+CACHE_FILES.ResNet50.ImageNet  = 'RSA_timecourse_data_cache_resnet50_imagenet_rdm.mat';
+
+% Use one Spearman-rho color range for every architecture and pretraining
+% dataset. Limits are derived from all six grand-average caches and rounded
+% outward to 0.001 so cross-model color comparisons remain meaningful.
+COMMON_RSA_CLIM = compute_common_rsa_clim( ...
+    CACHE_DIR, CACHE_FILES, ARCHITECTURES, DATASETS);
+fprintf('Common RSA color limits: [%.3f, %.3f]\n', ...
+    COMMON_RSA_CLIM(1), COMMON_RSA_CLIM(2));
 
 %% ============================================================================
 %  MAIN ANALYSIS LOOP  (one pass per architecture)
 %% ============================================================================
 
-% Pre-allocate NAS metric storage (6 model×dataset combinations)
+% Pre-allocate RSA summary metric storage (6 model-dataset combinations)
 model_keys  = {};
 peak_rsa_v  = [];
 phi_v       = [];
+delta_figure_pngs = cell(1, numel(ARCHITECTURES));
 
 for arch_idx = 1:length(ARCHITECTURES)
     arch = ARCHITECTURES{arch_idx};
@@ -107,7 +120,11 @@ for arch_idx = 1:length(ARCHITECTURES)
 
         % AlexNet RSA uses its five convolutional layers only. Older caches
         % may also contain two classifier layers, which must not enter Delta RSA.
-        if strcmp(arch, 'AlexNet') && size(rsa_arrays.(ds), 2) > 5
+        if strcmp(arch, 'AlexNet')
+            if size(rsa_arrays.(ds), 2) < 5
+                error('AlexNet-%s contains only %d layers; five CNN layers are required.', ...
+                    ds, size(rsa_arrays.(ds), 2));
+            end
             rsa_arrays.(ds) = rsa_arrays.(ds)(:, 1:5, :, :);
         end
 
@@ -169,31 +186,40 @@ for arch_idx = 1:length(ARCHITECTURES)
     % ------------------------------------------------------------------
     % 4. Cluster permutation test on Δρ (one-sided: P365 > ImageNet)
     % ------------------------------------------------------------------
-    fprintf('\nRunning cluster permutation test on Δρ (%s)...\n', arch);
+    standardized_file = fullfile(DELTA_CLUSTER_DIR, arch, ...
+        sprintf('%s_DeltaRSA_ClusterPermutation_Results.mat', arch));
+    if USE_STANDARDIZED_DELTA_RESULTS && exist(standardized_file, 'file')
+        fprintf('\nLoading standardized Delta RSA clusters for %s...\n', arch);
+        delta_cp = load_standardized_delta_results(standardized_file, ...
+            delta_3d, CONDITIONS, TIME_AXIS, n_layers);
+    else
+        fprintf('\nRunning cluster permutation test on Δρ (%s)...\n', arch);
+        delta_cp = struct();   % delta_cp.(cond) = results struct
 
-    delta_cp = struct();   % delta_cp.(cond) = results struct
+        for cond_idx = 1:length(CONDITIONS)
+            cond = CONDITIONS{cond_idx};
+            fprintf('  Condition %d/4: %s\n', cond_idx, CONDITION_LABELS{cond_idx});
 
-    for cond_idx = 1:length(CONDITIONS)
-        cond = CONDITIONS{cond_idx};
-        fprintf('  Condition %d/4: %s\n', cond_idx, CONDITION_LABELS{cond_idx});
+            delta_cp.(cond) = run_cluster_perm_1d( ...
+                delta_3d.(cond), NUM_PERMUTATIONS, CLUSTER_ALPHA, ...
+                CLUSTER_P_THRESHOLD, MIN_CLUSTER_SIZE, n_layers, NUM_TIMEPOINTS);
 
-        delta_cp.(cond) = run_cluster_perm_1d( ...
-            delta_3d.(cond), NUM_PERMUTATIONS, CLUSTER_ALPHA, ...
-            CLUSTER_P_THRESHOLD, MIN_CLUSTER_SIZE, n_layers, NUM_TIMEPOINTS);
-
-        fprintf('    → %d significant clusters\n', delta_cp.(cond).num_significant);
+            fprintf('    → %d significant clusters\n', delta_cp.(cond).num_significant);
+        end
     end
 
     % ------------------------------------------------------------------
     % 5. Generate combined figure (Figs 5 / 6 / 7 style)
     % ------------------------------------------------------------------
-    fig_path = fullfile(FIGURES_DIR, sprintf('%s_DeltaRSA_AllConditions.png', arch));
+    fig_base = fullfile(FIGURES_DIR, sprintf('%s_DeltaRSA_AllConditions', arch));
     generate_combined_figure(arch, grand_avg, delta_3d, cp_results, delta_cp, ...
-        TIME_AXIS, n_layers, CONDITIONS, CONDITION_LABELS, fig_path);
-    fprintf('Saved figure: %s\n', fig_path);
+        TIME_AXIS, n_layers, CONDITIONS, CONDITION_LABELS, ...
+        COMMON_RSA_CLIM, fig_base);
+    delta_figure_pngs{arch_idx} = [fig_base '.png'];
+    fprintf('Saved figures:\n  %s.pdf\n  %s.png\n', fig_base, fig_base);
 
     % ------------------------------------------------------------------
-    % 6. Compute Neural Alignment Metrics (Eqs. 5-6) for both datasets
+    % 6. Compute Peak RSA and cluster coverage for both datasets
     % ------------------------------------------------------------------
     for ds_idx = 1:length(DATASETS)
         ds       = DATASETS{ds_idx};
@@ -210,13 +236,13 @@ for arch_idx = 1:length(ARCHITECTURES)
         end
         peak_rsa_v(end+1) = mean(peak_per_cond);   %#ok<SAGROW>
 
-        % φ_m — cluster coverage proportion:
-        %   proportion of (condition × layer × timepoint) triples where t
-        %   belongs to a statistically significant temporal cluster.
-        %   φ_m = 1/(|C|·|L_m|·|T|) ΣΣΣ 1[t in sig cluster for (m,c,l)]
-        %   ∈ [0,1]; longer / more clusters → higher score.
-        n_sig_timepoints = 0;
-        total_timepoints = length(CONDITIONS) * n_layers * NUM_TIMEPOINTS;
+        % φ_m — significant cluster extent coverage:
+        %   proportion of post-stimulus condition × layer × timepoint
+        %   entries belonging to at least one significant temporal cluster.
+        %   φ_m = 1/(|C|·|L_m|·|T|) Σ_c Σ_l Σ_t
+        %         1[t belongs to a significant cluster at layer l, condition c].
+        % A logical mask is used so overlapping clusters cannot be double-counted.
+        significant_extent_mask = false(length(CONDITIONS), n_layers, NUM_TIMEPOINTS);
 
         if ~isempty(cp_results.(ds))
             cr = cp_results.(ds);
@@ -224,95 +250,166 @@ for arch_idx = 1:length(ARCHITECTURES)
                 cond = CONDITIONS{cond_idx};
                 if isfield(cr, cond) && ~isempty(cr.(cond).observed_clusters)
                     clusters = cr.(cond).observed_clusters;
-                    sig_mask = cr.(cond).significant_mask;
-                    if any(sig_mask)
-                        sig_clusters = clusters(sig_mask);
-                        if isfield(sig_clusters, 'layer')
-                            sig_clusters = sig_clusters([sig_clusters.layer] <= n_layers);
+                    sig_mask = logical(cr.(cond).significant_mask(:)');
+                    valid_layer = arrayfun(@(x) x.layer <= n_layers, clusters);
+                    sig_clusters = clusters(sig_mask & valid_layer);
+
+                    for cluster_idx = 1:length(sig_clusters)
+                        cluster = sig_clusters(cluster_idx);
+                        if isfield(cluster, 'time_range')
+                            time_idx = cluster.time_range(1):cluster.time_range(end);
+                        elseif isfield(cluster, 'start_timepoint') && ...
+                                isfield(cluster, 'end_timepoint')
+                            time_idx = cluster.start_timepoint:cluster.end_timepoint;
+                        else
+                            error(['Cluster result for %s-%s lacks time_range or ' ...
+                                'start/end_timepoint fields.'], arch, ds);
                         end
-                        for ci = 1:length(sig_clusters)
-                            % .size = number of timepoints in this cluster
-                            n_sig_timepoints = n_sig_timepoints + sig_clusters(ci).size;
-                        end
+
+                        time_idx = time_idx(time_idx >= 1 & time_idx <= NUM_TIMEPOINTS);
+                        significant_extent_mask(cond_idx, cluster.layer, time_idx) = true;
                     end
                 end
             end
         end
-        phi_v(end+1) = n_sig_timepoints / total_timepoints;  %#ok<SAGROW>
+        % Restrict both numerator and denominator to 0--596 ms. Clusters may
+        % be estimated over the full epoch, but pre-stimulus samples do not
+        % contribute to the model-level coverage metric.
+        post_stim_extent_mask = significant_extent_mask(:, :, POST_STIM_MASK);
+        n_post_stim_timepoints = nnz(POST_STIM_MASK);
+        phi_v(end+1) = nnz(post_stim_extent_mask) / ...
+            (length(CONDITIONS) * n_layers * n_post_stim_timepoints);  %#ok<SAGROW>
 
-        fprintf('  NAS input  %s-%s: ρ* = %.5f,  φ_cov = %.4f\n', ...
+        fprintf('  RSA summary  %s-%s: ρ* = %.5f,  φ_cov = %.4f\n', ...
             arch, ds, peak_rsa_v(end), phi_v(end));
     end
 end
 
+% Remove one common outer border while retaining identical panel geometry
+% across the three architecture figures.
+trim_common_white_border(delta_figure_pngs, 6);
+
 %% ============================================================================
-%  NEURAL ALIGNMENT SCORE (NAS)  — Table 2
+%  RSA SUMMARY TABLE
 %% ============================================================================
 
 fprintf('\n%s\n', repmat('=', 1, 60));
-fprintf('NEURAL ALIGNMENT SCORE (NAS) — Table 2\n');
+fprintf('PEAK RSA AND SIGNIFICANT-CLUSTER COVERAGE\n');
 fprintf('%s\n\n', repmat('=', 1, 60));
 
-% Min-max normalise across the M = 6 model-pretraining combinations (Eq. 7)
-peak_norm = (peak_rsa_v - min(peak_rsa_v)) / (max(peak_rsa_v) - min(peak_rsa_v));
-phi_norm  = (phi_v       - min(phi_v))      / (max(phi_v)       - min(phi_v));
+% Preserve the declared architecture order and list Places365 before
+% ImageNet within each architecture. No composite score or ranking is used.
+display_order = 1:numel(model_keys);
 
-% NAS (Eq. 8)
-nas_vals  = 0.5 * (peak_norm + phi_norm);
+fprintf('%-25s  %-12s  %-12s  %-12s\n', ...
+    'Model', 'Pretrained', 'Peak RSA', 'Clust Cover');
+fprintf('%s\n', repmat('-', 1, 63));
 
-% Sort: architectures grouped (ordered by max NAS descending),
-%       Places365 before ImageNet within each architecture group.
-arch_order = {'AlexNet', 'ResNet18', 'ResNet50'};
-
-% Max NAS per architecture (to rank the three groups)
-arch_max_nas = zeros(1, length(arch_order));
-for ai = 1:length(arch_order)
-    idx_p = find(strcmp(model_keys, [arch_order{ai} '_Places365']));
-    idx_i = find(strcmp(model_keys, [arch_order{ai} '_ImageNet']));
-    arch_max_nas(ai) = max(nas_vals([idx_p, idx_i]));
-end
-
-[~, arch_sort]  = sort(arch_max_nas, 'descend');
-sorted_archs    = arch_order(arch_sort);
-
-% Build display order: Places365 before ImageNet within each architecture
-display_order = [];
-for ai = 1:length(sorted_archs)
-    arch  = sorted_archs{ai};
-    idx_p = find(strcmp(model_keys, [arch '_Places365']));
-    idx_i = find(strcmp(model_keys, [arch '_ImageNet']));
-    if ~isempty(idx_p), display_order(end+1) = idx_p; end  %#ok<AGROW>
-    if ~isempty(idx_i), display_order(end+1) = idx_i; end  %#ok<AGROW>
-end
-
-fprintf('%-25s  %-12s  %-12s  %-12s  %-8s\n', ...
-    'Model', 'Pretrained', 'Peak RSA', 'Clust Cover', 'NAS');
-fprintf('%s\n', repmat('-', 1, 72));
-
-for i = 1:length(display_order)
-    k     = display_order(i);
+for i = 1:numel(display_order)
+    k = display_order(i);
     parts = strsplit(model_keys{k}, '_');
-    fprintf('%-25s  %-12s  %-12.5f  %-12.4f  %-8.4f\n', ...
-        parts{1}, parts{2}, peak_rsa_v(k), phi_v(k), nas_vals(k));
+    fprintf('%-25s  %-12s  %-12.5f  %-12.4f\n', ...
+        parts{1}, parts{2}, peak_rsa_v(k), phi_v(k));
 end
 
-% Save NAS results
-T = table(model_keys(:), peak_rsa_v(:), phi_v(:), nas_vals(:), ...
-    'VariableNames', {'Model', 'PeakRSA', 'ClusterCoverage', 'NAS'});
-writetable(T, fullfile(FIGURES_DIR, 'neural_alignment_scores.csv'));
+T = table(model_keys(:), peak_rsa_v(:), phi_v(:), ...
+    'VariableNames', {'Model', 'PeakRSA', 'ClusterCoverage'});
+summary_csv = fullfile(FIGURES_DIR, 'rsa_summary_metrics.csv');
+writetable(T, summary_csv);
 
-nas_struct.model_keys       = model_keys;
-nas_struct.peak_rsa         = peak_rsa_v;
-nas_struct.cluster_coverage = phi_v;
-nas_struct.nas              = nas_vals;
-save(fullfile(FIGURES_DIR, 'neural_alignment_scores.mat'), 'nas_struct');
+rsa_summary.model_keys       = model_keys;
+rsa_summary.peak_rsa         = peak_rsa_v;
+rsa_summary.cluster_coverage = phi_v;
+save(fullfile(FIGURES_DIR, 'rsa_summary_metrics.mat'), 'rsa_summary');
 
-fprintf('\nNAS table saved: %s\n', fullfile(FIGURES_DIR, 'neural_alignment_scores.csv'));
+fprintf('\nRSA summary table saved: %s\n', summary_csv);
 fprintf('Delta RSA analysis complete!\n');
 
 %% ============================================================================
 %  HELPER FUNCTIONS
 %% ============================================================================
+
+function common_clim = compute_common_rsa_clim(cache_dir, cache_files, ...
+        architectures, datasets)
+    global_min = inf;
+    global_max = -inf;
+
+    for arch_idx = 1:numel(architectures)
+        arch = architectures{arch_idx};
+        for ds_idx = 1:numel(datasets)
+            ds = datasets{ds_idx};
+            cache_file = fullfile(cache_dir, cache_files.(arch).(ds));
+            assert(exist(cache_file, 'file') == 2, ...
+                'RSA cache not found: %s', cache_file);
+            S = load(cache_file, 'timecourse_RSA');
+            rsa = S.timecourse_RSA;
+            if strcmp(arch, 'AlexNet')
+                rsa = rsa(:, 1:min(5, size(rsa, 2)), :, :);
+            end
+            grand_average = squeeze(mean(rsa, 1, 'omitnan'));
+            global_min = min(global_min, min(grand_average, [], 'all'));
+            global_max = max(global_max, max(grand_average, [], 'all'));
+        end
+    end
+
+    rounding_step = 0.001;
+    common_clim = [floor(global_min / rounding_step), ...
+        ceil(global_max / rounding_step)] * rounding_step;
+end
+
+% --------------------------------------------------------------------------
+
+function delta_cp = load_standardized_delta_results(result_file, delta_3d, ...
+        conditions, time_axis, n_layers)
+    % Reuse the canonical one-sided participant-wise Delta RSA permutation
+    % output used by Generate_Delta_RSA_ROI_Table.m. This keeps the figure
+    % cluster overlays identical to the values reported in Table 3.
+    S = load(result_file, 'cluster_results', 'delta_RSA', 'selected_times', ...
+        'num_layers', 'CLUSTER_P_THRESHOLD');
+
+    if S.num_layers ~= n_layers
+        error('%s reports %d layers, but the current cache has %d.', ...
+            result_file, S.num_layers, n_layers);
+    end
+    if ~isequal(S.selected_times(:)', time_axis(:)')
+        error('Time axis mismatch between the cache and %s.', result_file);
+    end
+
+    delta_cp = struct();
+    for cond_idx = 1:numel(conditions)
+        cond = conditions{cond_idx};
+        canonical_delta = squeeze(S.delta_RSA(:, :, cond_idx, :));
+        if ~isequaln(canonical_delta, delta_3d.(cond))
+            error(['Delta RSA cache does not match %s for condition %s. ' ...
+                'Re-run Delta_RSA_ClusterPermutation.m first.'], result_file, cond);
+        end
+
+        results = S.cluster_results.(cond);
+        clusters = results.observed_clusters;
+        for cluster_idx = 1:numel(clusters)
+            clusters(cluster_idx).time_range = [ ...
+                clusters(cluster_idx).start_timepoint, ...
+                clusters(cluster_idx).end_timepoint];
+        end
+
+        significant_mask = false(1, numel(clusters));
+        if isfield(results, 'significant_indices') && ...
+                ~isempty(results.significant_indices)
+            significant_mask(results.significant_indices) = true;
+        elseif ~isempty(clusters)
+            significant_mask = [clusters.pval] < S.CLUSTER_P_THRESHOLD;
+        end
+
+        results.observed_clusters = clusters;
+        results.significant_mask = significant_mask;
+        results.num_significant = sum(significant_mask);
+        delta_cp.(cond) = results;
+        fprintf('  %-17s: %d significant clusters\n', ...
+            cond, results.num_significant);
+    end
+end
+
+% --------------------------------------------------------------------------
 
 function results = run_cluster_perm_1d(data, n_perms, cl_alpha, cl_p_thresh, min_sz, n_layers, n_tp)
     % One-sided (positive) cluster-based permutation test with sign-flip.
@@ -433,29 +530,41 @@ end
 % --------------------------------------------------------------------------
 
 function generate_combined_figure(arch, grand_avg, delta_3d, cp_results, delta_cp, ...
-        time_axis, n_layers, conditions, cond_labels, save_path)
+        time_axis, n_layers, conditions, cond_labels, common_rsa_clim, save_base)
     % Paper-style figure: 4 rows (conditions) × 3 columns (P365 | ImageNet | Δρ)
     % Black horizontal segments = significant temporal clusters (within-layer).
 
     n_conds = length(conditions);
 
     % --- Global colour limits per column (shared across conditions) ---
-    ga_p365_all = []; ga_inet_all = []; ga_delta_all = [];
+    ga_delta_all = [];
     for ci = 1:n_conds
         cond = conditions{ci};
-        ga_p365_all  = [ga_p365_all;  grand_avg.Places365.(cond)(:)]; %#ok<AGROW>
-        ga_inet_all  = [ga_inet_all;  grand_avg.ImageNet.(cond)(:)];  %#ok<AGROW>
         tmp_delta    = squeeze(mean(delta_3d.(cond), 1, 'omitnan'));
         ga_delta_all = [ga_delta_all; tmp_delta(:)];                    %#ok<AGROW>
     end
 
-    clim_p365  = [min(ga_p365_all),  max(ga_p365_all)];
-    clim_inet  = [min(ga_inet_all),  max(ga_inet_all)];
+    clim_p365  = common_rsa_clim;
+    clim_inet  = common_rsa_clim;
     max_d      = max(abs(ga_delta_all));
     clim_delta = [-max_d, max_d];
 
     % --- Build figure ---
-    fig = figure('Position', [50, 50, 1800, 1200], 'Color', 'white');
+    % Reproduce the earlier, more open manuscript layout. Explicit panel
+    % positions keep each heatmap compact and reserve real whitespace
+    % between the three axes/colorbar groups.
+    fig = figure('Position', [50, 50, 1750, 1010], 'Color', 'white', ...
+        'PaperPositionMode', 'auto');
+    font_ticks = 11;
+    font_labels = 12;
+    font_titles = 13;
+    font_colorbar = 11;
+    column_x = [0.040, 0.355, 0.670];
+    row_y = [0.750, 0.530, 0.310, 0.090];
+    panel_width = 0.205;
+    panel_height = 0.125;
+    colorbar_gap = 0.007;
+    colorbar_width = 0.015;
 
     for ci = 1:n_conds
         cond     = conditions{ci};
@@ -464,43 +573,69 @@ function generate_combined_figure(arch, grand_avg, delta_3d, cp_results, delta_c
         ga_delta = squeeze(mean(delta_3d.(cond), 1, 'omitnan'));
 
         % ---- Column 1: Places365 ----------------------------------------
-        ax = subplot(n_conds, 3, (ci-1)*3 + 1);
-        imagesc(time_axis, 1:n_layers, ga_p365);
-        caxis(clim_p365);
+        panel_pos = [column_x(1), row_y(ci), panel_width, panel_height];
+        ax = axes(fig, 'Position', panel_pos);
+        imagesc(ax, time_axis, 1:n_layers, ga_p365);
+        caxis(ax, clim_p365);
         colormap(ax, jet);
-        cb = colorbar; cb.Label.String = 'Spearman''s \rho';
-        hold on;
-        xline(0, 'k--', 'LineWidth', 1.5);
+        cb = colorbar(ax); cb.Label.String = 'Spearman''s \rho';
+        ax.Position = panel_pos;
+        cb.Position = [panel_pos(1) + panel_pos(3) + colorbar_gap, ...
+            panel_pos(2), colorbar_width, panel_pos(4)];
+        style_colorbar(cb, font_colorbar, font_labels);
+        format_rsa_colorbar(cb, common_rsa_clim);
+        hold(ax, 'on');
+        xline(ax, 0, 'k--', 'LineWidth', 1.5);
         if ~isempty(cp_results.Places365) && isfield(cp_results.Places365, cond)
             overlay_clusters(cp_results.Places365.(cond), time_axis, n_layers);
         end
-        xlabel('Time (ms)');  ylabel('CNN Layer');
-        title(sprintf('%s – %s\nPlaces365', arch, cond_labels{ci}), 'FontSize', 9);
-        set(gca, 'YDir', 'normal', 'FontSize', 9);
+        xlabel(ax, 'Time (ms)', 'FontSize', font_labels, 'FontWeight', 'bold');
+        ylabel(ax, 'Layer', 'FontSize', font_labels, 'FontWeight', 'bold');
+        format_layer_axis(ax, n_layers, font_ticks);
+        format_time_axis(ax, time_axis);
+        title(sprintf('%s – Places365', cond_labels{ci}), ...
+            'FontSize', font_titles, 'FontWeight', 'bold');
 
         % ---- Column 2: ImageNet -----------------------------------------
-        ax = subplot(n_conds, 3, (ci-1)*3 + 2);
-        imagesc(time_axis, 1:n_layers, ga_inet);
-        caxis(clim_inet);
+        panel_pos = [column_x(2), row_y(ci), panel_width, panel_height];
+        ax = axes(fig, 'Position', panel_pos);
+        imagesc(ax, time_axis, 1:n_layers, ga_inet);
+        caxis(ax, clim_inet);
         colormap(ax, jet);
-        cb = colorbar; cb.Label.String = 'Spearman''s \rho';
-        hold on;
-        xline(0, 'k--', 'LineWidth', 1.5);
+        cb = colorbar(ax); cb.Label.String = 'Spearman''s \rho';
+        ax.Position = panel_pos;
+        cb.Position = [panel_pos(1) + panel_pos(3) + colorbar_gap, ...
+            panel_pos(2), colorbar_width, panel_pos(4)];
+        style_colorbar(cb, font_colorbar, font_labels);
+        format_rsa_colorbar(cb, common_rsa_clim);
+        % Avoid repeating the long colorbar descriptor between columns.
+        hold(ax, 'on');
+        xline(ax, 0, 'k--', 'LineWidth', 1.5);
         if ~isempty(cp_results.ImageNet) && isfield(cp_results.ImageNet, cond)
             overlay_clusters(cp_results.ImageNet.(cond), time_axis, n_layers);
         end
-        xlabel('Time (ms)');  ylabel('CNN Layer');
-        title(sprintf('%s – %s\nImageNet', arch, cond_labels{ci}), 'FontSize', 9);
-        set(gca, 'YDir', 'normal', 'FontSize', 9);
+        xlabel(ax, 'Time (ms)', 'FontSize', font_labels, 'FontWeight', 'bold');
+        ylabel(ax, 'Layer', 'FontSize', font_labels, 'FontWeight', 'bold');
+        format_layer_axis(ax, n_layers, font_ticks);
+        format_time_axis(ax, time_axis);
+        title(sprintf('%s – ImageNet', cond_labels{ci}), ...
+            'FontSize', font_titles, 'FontWeight', 'bold');
 
         % ---- Column 3: Δρ -----------------------------------------------
-        ax = subplot(n_conds, 3, (ci-1)*3 + 3);
-        imagesc(time_axis, 1:n_layers, ga_delta);
-        caxis(clim_delta);
+        panel_pos = [column_x(3), row_y(ci), panel_width, panel_height];
+        ax = axes(fig, 'Position', panel_pos);
+        imagesc(ax, time_axis, 1:n_layers, ga_delta);
+        caxis(ax, clim_delta);
         colormap(ax, redblue_cmap(256));
-        cb = colorbar; cb.Label.String = '\Delta\rho (P365 – ImageNet)';
-        hold on;
-        xline(0, 'k--', 'LineWidth', 1.5);
+        % Keep only the compact Delta-rho colorbar label; the panel title
+        % identifies the pretraining contrast.
+        cb = colorbar(ax); cb.Label.String = '\Delta\rho';
+        ax.Position = panel_pos;
+        cb.Position = [panel_pos(1) + panel_pos(3) + colorbar_gap, ...
+            panel_pos(2), colorbar_width, panel_pos(4)];
+        style_colorbar(cb, font_colorbar, font_labels);
+        hold(ax, 'on');
+        xline(ax, 0, 'k--', 'LineWidth', 1.5);
         if isfield(delta_cp, cond) && ~isempty(delta_cp.(cond).significant_mask) && ...
                 any(delta_cp.(cond).significant_mask)
             dc       = delta_cp.(cond);
@@ -512,16 +647,126 @@ function generate_combined_figure(arch, grand_avg, delta_3d, cp_results, delta_c
                 plot([t1 t2], [ly ly], 'k-', 'LineWidth', 3);
             end
         end
-        xlabel('Time (ms)');  ylabel('CNN Layer');
-        title({sprintf('%s – %s', arch, cond_labels{ci}), '\Delta\rho (P365 – ImageNet)'}, 'FontSize', 9);
-        set(gca, 'YDir', 'normal', 'FontSize', 9);
+        xlabel(ax, 'Time (ms)', 'FontSize', font_labels, 'FontWeight', 'bold');
+        ylabel(ax, 'Layer', 'FontSize', font_labels, 'FontWeight', 'bold');
+        format_layer_axis(ax, n_layers, font_ticks);
+        format_time_axis(ax, time_axis);
+        title(ax, sprintf('%s – \\Delta\\rho (P365 – ImgNet)', cond_labels{ci}), ...
+            'FontSize', font_titles, 'FontWeight', 'bold', ...
+            'Interpreter', 'tex');
     end
 
-    sgtitle(sprintf('%s: RSA Heatmaps Across Layers and Time', arch), ...
-        'FontSize', 13, 'FontWeight', 'bold');
-
-    saveas(fig, save_path);
+    sgtitle(fig, sprintf('%s: RSA Heatmaps Across Layers and Time', arch), ...
+        'FontSize', 16, 'FontWeight', 'bold');
+    exportgraphics(fig, [save_base '.pdf'], ...
+        'ContentType', 'vector', 'BackgroundColor', 'white');
+    % Fixed raster canvas prevents model-dependent widths. A common crop is
+    % applied after all three architectures have been rendered.
+    output_dpi = 300;
+    target_width_px = 4400;
+    target_height_px = 2540;
+    set(fig, 'PaperUnits', 'inches', ...
+        'PaperPosition', [0, 0, target_width_px / output_dpi, ...
+            target_height_px / output_dpi], ...
+        'PaperSize', [target_width_px / output_dpi, ...
+            target_height_px / output_dpi], ...
+        'InvertHardcopy', 'off');
+    output_png = [save_base '.png'];
+    temp_png = [tempname(fileparts(save_base)) '.png'];
+    print(fig, temp_png, '-dpng', sprintf('-r%d', output_dpi));
     close(fig);
+    [move_ok, move_message] = movefile(temp_png, output_png, 'f');
+    assert(move_ok, 'Could not replace %s: %s', output_png, move_message);
+end
+
+% --------------------------------------------------------------------------
+
+function trim_common_white_border(files, margin_px)
+    top = inf;
+    left = inf;
+    bottom = 0;
+    right = 0;
+    reference_size = [];
+
+    for file_idx = 1:numel(files)
+        image_data = imread(files{file_idx});
+        if isempty(reference_size)
+            reference_size = size(image_data);
+        else
+            assert(isequal(size(image_data), reference_size), ...
+                'Delta RSA figures must have identical dimensions before trimming.');
+        end
+        visible = any(image_data(:, :, 1:min(3, size(image_data, 3))) < 250, 3);
+        rows = find(any(visible, 2));
+        cols = find(any(visible, 1));
+        assert(~isempty(rows) && ~isempty(cols), ...
+            'No visible content found in %s.', files{file_idx});
+        top = min(top, rows(1));
+        bottom = max(bottom, rows(end));
+        left = min(left, cols(1));
+        right = max(right, cols(end));
+    end
+
+    top = max(1, top - margin_px);
+    bottom = min(reference_size(1), bottom + margin_px);
+    left = max(1, left - margin_px);
+    right = min(reference_size(2), right + margin_px);
+    pixels_per_meter = round(300 / 0.0254);
+
+    for file_idx = 1:numel(files)
+        image_data = imread(files{file_idx});
+        image_data = image_data(top:bottom, left:right, :);
+        imwrite(image_data, files{file_idx}, 'png', ...
+            'ResolutionUnit', 'meter', ...
+            'XResolution', pixels_per_meter, ...
+            'YResolution', pixels_per_meter);
+    end
+
+    fprintf('Trimmed Delta RSA figures to common size: %d x %d px.\n', ...
+        right - left + 1, bottom - top + 1);
+end
+
+% --------------------------------------------------------------------------
+
+function format_time_axis(ax, time_axis)
+    xlim(ax, [time_axis(1), time_axis(end)]);
+    xticks(ax, -100:100:500);
+end
+
+% --------------------------------------------------------------------------
+
+function format_layer_axis(ax, n_layers, font_ticks)
+    % Show CNN layers in forward order from top to bottom. Force both layer
+    % endpoints to be labelled, with a few intermediate ticks for context.
+    max_tick_count = min(6, n_layers);
+    layer_ticks = unique([1, round(linspace(1, n_layers, max_tick_count)), n_layers]);
+    set(ax, 'YDir', 'reverse', 'YLim', [0.5, n_layers + 0.5], ...
+        'YTick', layer_ticks, 'FontSize', font_ticks, 'LineWidth', 1);
+end
+
+% --------------------------------------------------------------------------
+
+function style_colorbar(cb, font_ticks, font_labels)
+    cb.FontSize = font_ticks;
+    cb.LineWidth = 1;
+    cb.Label.FontSize = font_labels;
+    cb.Label.FontWeight = 'bold';
+    % Keep the vertical label clear of the exponent/multiplier printed at
+    % the top of the colourbar (especially in the rightmost Delta-RSA column).
+    cb.Label.Units = 'normalized';
+    label_pos = cb.Label.Position;
+    label_pos(1) = label_pos(1) + 0.28;
+    cb.Label.Position = label_pos;
+end
+
+% --------------------------------------------------------------------------
+
+function format_rsa_colorbar(cb, common_clim)
+    tick_step = 0.005;
+    first_tick = ceil(common_clim(1) / tick_step) * tick_step;
+    last_tick = floor(common_clim(2) / tick_step) * tick_step;
+    cb.Ticks = first_tick:tick_step:last_tick;
+    cb.Ruler.Exponent = -3;
 end
 
 % --------------------------------------------------------------------------

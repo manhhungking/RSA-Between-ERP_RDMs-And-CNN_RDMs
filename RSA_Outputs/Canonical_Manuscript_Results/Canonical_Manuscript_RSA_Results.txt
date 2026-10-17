@@ -1,0 +1,31 @@
+CANONICAL MANUSCRIPT RSA RESULTS
+Generated: 2026-10-17 20:41:12 +0300
+Authority: Use only this file/bundle for manuscript numbers and interpretation.
+
+OVERALL RSA METRICS (0-596 ms)
+Architecture	Pretraining	Layers	PeakRSA	SigClusterCells	TotalCells	SigClusterCoverage
+AlexNet	Places365	5	0.0124213478755982	742	3000	0.247333333333333
+AlexNet	ImageNet	5	0.0125544374520106	732	3000	0.244
+ResNet18	Places365	17	0.0127247550150954	1392	10200	0.136470588235294
+ResNet18	ImageNet	17	0.01065872094414	1432	10200	0.140392156862745
+ResNet50	Places365	49	0.0133034978620908	4149	29400	0.141122448979592
+ResNet50	ImageNet	49	0.0137778128747451	3912	29400	0.133061224489796
+
+DELTA RSA ROI SUMMARY (Places365 minus ImageNet)
+Architecture	ROI	MeanDeltaRSA	PositiveAreaProp	SigDeltaCoverage
+AlexNet	ROI_80_200ms	0.000108956583282504	0.553225806451613	0.0193548387096774
+ResNet18	ROI_80_200ms	0.00048705904106087	0.639468690702087	0.0213472485768501
+ResNet50	ROI_80_200ms	-6.12972617463385e-05	0.493252139565504	0.00131665569453588
+AlexNet	ROI_250_350ms	-0.000110293856213021	0.42	0
+ResNet18	ROI_250_350ms	0.000282743857796061	0.563529411764706	0.01
+ResNet50	ROI_250_350ms	-5.61351989556514e-05	0.480408163265306	0.00408163265306122
+
+DEFINITIONS
+Peak RSA: For each condition, maximum grand-average RSA over CNN layers and 0-596 ms; PeakRSA is the mean of the four condition maxima.
+Cluster coverage: Proportion of condition-layer-time entries from 0-596 ms belonging to a significant positive temporal cluster in the corresponding model-pretraining one-sample RSA analysis.
+Delta RSA: Participant-wise Places365 minus ImageNet RSA.
+Delta ROI coverage: Proportion of ROI layer-time entries covered by significant positive clusters from the participant-wise Delta RSA permutation test, averaged across the four conditions.
+Cluster test: One-sided participant-level sign-flip test; 10000 permutations; cluster-forming p<0.05; max-cluster-mass corrected p<0.05; minimum cluster length 2 sampled timepoints.
+Composite score: None
+Git commit: abdc4c1e1e7ca26c1bb2629389dd2e2286227b8a
+Git worktree dirty at generation: 1

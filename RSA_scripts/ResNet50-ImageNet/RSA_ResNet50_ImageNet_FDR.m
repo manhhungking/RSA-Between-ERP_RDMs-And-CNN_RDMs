@@ -28,10 +28,10 @@ else
 end
 
 %% Configuration
-rsm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RSM_files\ResNet50-ImageNet';
+rdm_dir = 'D:\Oulun\Summer Internship\Stimulus\scenes\placenet365-fine-tuned-RSA\RDM_files\ResNet50-ImageNet';
 
 % ResNet50 layer files (49 layers)
-rsm_files = [
+rdm_files = [
     "conv1.mat"
     "layer1_0_conv1.mat"
     "layer1_0_conv2.mat"
@@ -83,7 +83,7 @@ rsm_files = [
     "layer4_2_conv3.mat"
 ];
 
-rsm_layers = [
+rdm_layers = [
     "conv1"
     "layer1_0_conv1"
     "layer1_0_conv2"
@@ -157,20 +157,21 @@ fprintf('ResNet50-ImageNet Analysis\n');
 % Experimental conditions
 conditions = {'good_attended', 'bad_attended', 'good_distracted', 'bad_distracted'};
 num_conditions = length(conditions);
-num_layers = length(rsm_files);
+num_layers = length(rdm_files);
 num_participants = 34; % participants 6-39
 
-%% Preload all CNN RSMs into memory (to avoid repeated disk I/O)
-fprintf('Preloading %d CNN RSM files into memory...\n', num_layers);
-rsm_data = cell(num_layers,1);
+%% Preload all CNN RDMs into memory (to avoid repeated disk I/O)
+fprintf('Preloading %d CNN RDM files into memory...\n', num_layers);
+rdm_data = cell(num_layers,1);
 for li = 1:num_layers
-    rsm_file_path = fullfile(rsm_dir, rsm_files{li});
-    mat_data = load(rsm_file_path);
+    rdm_file_path = fullfile(rdm_dir, rdm_files{li});
+    mat_data = load(rdm_file_path);
     mat_vars = fieldnames(mat_data);
     if isempty(mat_vars)
-        error('No variable found in %s', rsm_files{li});
+        error('No variable found in %s', rdm_files{li});
     end
-    rsm_data{li} = mat_data.(mat_vars{1});
+    rdm_data{li} = mat_data.(mat_vars{1}); % CNN RDM is stored directly.
+    rdm_data{li}(eye(size(rdm_data{li})) == 1) = 0;
 end
 fprintf('Preloading complete.\n');
 
@@ -181,7 +182,7 @@ timecourse_pvals = ones(num_participants, num_layers, num_conditions, num_timepo
 
 % Check if RSA cache already exists
 rsa_cache_file = fullfile(repo_dir, 'RSA_Outputs', 'cache', ...
-    'RSA_timecourse_data_cache_resnet50_imagenet.mat');
+    'RSA_timecourse_data_cache_resnet50_imagenet_rdm.mat');
 if ~exist(fileparts(rsa_cache_file), 'dir'), mkdir(fileparts(rsa_cache_file)); end
 skip_rsa_computation = false;
 
@@ -191,7 +192,12 @@ if exist(rsa_cache_file, 'file')
     fprintf('Cache file: %s\n', rsa_cache_file);
     fprintf('========================================\n');
 
-    user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
+    if usejava('desktop')
+        user_choice = input('RSA cache exists. Load from cache? (y/n): ', 's');
+    else
+        user_choice = 'y';
+        fprintf('Non-interactive MATLAB session: loading the existing cache.\n');
+    end
     if strcmpi(user_choice, 'y')
         fprintf('Loading RSA data from cache...\n');
         cache_load_start = tic;
@@ -317,6 +323,7 @@ for participant_idx = 6:39
         eeg_data = ERP.bindata(selected_channels, :, non_empty_bins);
 
         erp_data_cache{p_idx}.eeg_data = eeg_data;
+        erp_data_cache{p_idx}.erp_times = double(ERP.times(:)');
         erp_data_cache{p_idx}.non_empty_bins = non_empty_bins;
         erp_data_cache{p_idx}.participant_id = participant_idx;
 
@@ -363,7 +370,7 @@ for t_idx = 1:num_timepoints
             t_idx, num_timepoints, current_time, progress_pct);
     end
 
-    fprintf('  - Extracting ERP RSMs from preloaded data for 34 participants...\n');
+    fprintf('  - Extracting ERP RDMs from preloaded data for 34 participants...\n');
     erp_vecs = cell(num_participants, num_conditions);
     bin_mappings = cell(num_participants,1);
 
@@ -374,7 +381,7 @@ for t_idx = 1:num_timepoints
                 continue;
             end
 
-            [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(...
+            [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_from_cache(...
                 erp_data_cache{p_idx}, current_time, normalizers, participant_idx);
             bin_mappings{p_idx} = bin_mapping;
 
@@ -383,8 +390,8 @@ for t_idx = 1:num_timepoints
                 if isempty(cond_indices)
                     erp_vecs{p_idx, cond_idx} = [];
                 else
-                    RSM_condition = RSM_timepoint(cond_indices, cond_indices);
-                    erp_vecs{p_idx, cond_idx} = RSM_condition(tril(true(size(RSM_condition)), -1));
+                    RDM_condition = RDM_timepoint(cond_indices, cond_indices);
+                    erp_vecs{p_idx, cond_idx} = RDM_condition(tril(true(size(RDM_condition)), -1));
                 end
             end
         catch ME
@@ -400,26 +407,26 @@ for t_idx = 1:num_timepoints
         fprintf('  - Processing condition %d/%d: %s\n', cond_idx, num_conditions, condition_name);
 
         parfor layer_idx = 1:num_layers
-            RSM_images = rsm_data{layer_idx};
+            RDM_images = rdm_data{layer_idx};
             participant_rhos = NaN(num_participants, 1);
 
             for participant_idx = 6:39
                 p_idx = participant_idx - 5;
                 try
-                    vec_RSM_erp = erp_vecs{p_idx, cond_idx};
-                    if isempty(vec_RSM_erp)
+                    vec_RDM_erp = erp_vecs{p_idx, cond_idx};
+                    if isempty(vec_RDM_erp)
                         continue;
                     end
 
                     bin_mapping = bin_mappings{p_idx};
                     cond_indices_local = get_condition_indices(condition_name, bin_mapping);
-                    RSM_images_condition = get_cnn_rsm_subset(RSM_images, ...
+                    RDM_images_condition = get_cnn_rdm_subset(RDM_images, ...
                         condition_name, bin_mapping, cond_indices_local);
-                    vec_RSM_cnn = RSM_images_condition(tril(true(size(RSM_images_condition)), -1));
+                    vec_RDM_cnn = RDM_images_condition(tril(true(size(RDM_images_condition)), -1));
 
-                    if ~isempty(vec_RSM_erp) && ~isempty(vec_RSM_cnn) && ...
-                            length(vec_RSM_erp) == length(vec_RSM_cnn)
-                        participant_rhos(p_idx) = corr(vec_RSM_erp, vec_RSM_cnn, ...
+                    if ~isempty(vec_RDM_erp) && ~isempty(vec_RDM_cnn) && ...
+                            length(vec_RDM_erp) == length(vec_RDM_cnn)
+                        participant_rhos(p_idx) = corr(vec_RDM_erp, vec_RDM_cnn, ...
                             'Type', 'Spearman', 'rows', 'complete');
                     end
                 catch
@@ -441,7 +448,7 @@ for t_idx = 1:num_timepoints
 
                 mean_rho = mean(participant_rhos(valid_participants));
 
-                new_row = {rsm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
+                new_row = {rdm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
                     stats.tstat, p, h, mean_rho, NaN, NaN, NaN, false};
                 ttest_results = [ttest_results; new_row];
             end
@@ -493,7 +500,7 @@ if skip_rsa_computation
                     [h, p, ~, stats] = ttest(participant_rhos(valid_participants));
                     mean_rho = mean(participant_rhos(valid_participants));
 
-                    new_row = {rsm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
+                    new_row = {rdm_layers(layer_idx), layer_idx, condition_name, current_time, sum(valid_participants), ...
                         stats.tstat, p, h, mean_rho, NaN, NaN, NaN, false};
                     ttest_results = [ttest_results; new_row];
                 end
@@ -541,23 +548,30 @@ fprintf('Saving results and creating visualizations...\n');
 
 save(fullfile(result_dir, 'timecourse_RSA_results.mat'), ...
     'timecourse_RSA', 'timecourse_pvals', 'selected_times', 'conditions', ...
-    'rsm_layers', 'time_window');
+    'rdm_layers', 'time_window');
 
 writetable(ttest_results, fullfile(result_dir, 'RSA_timecourse_ttest_results.csv'));
+
+% Create the combined four-condition FDR figure. The significance contours
+% are built from the BY-adjusted decisions stored in ttest_results.
+create_fdr_visualization(timecourse_RSA, selected_times, conditions, ...
+    rdm_layers, result_dir, ttest_results);
 
 fprintf('Time-course RSA analysis completed!\n');
 fprintf('Results saved to: %s\n', result_dir);
 
 %% Helper Functions
 
-function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
+function [RDM_timepoint, bin_mapping] = calculate_ERP_RDM_from_cache(cached_erp, timepoint_ms, normalizers, participant_id)
     eeg_data = cached_erp.eeg_data;
     non_empty_bins = cached_erp.non_empty_bins;
 
-    num_timepoints = 175;
-    start_time = -100;
-    end_time = 600;
-    ERP_times = linspace(start_time, end_time, num_timepoints);
+    % Use the time axis stored in the ERPset (250 Hz: -100:4:596 ms).
+    ERP_times = double(cached_erp.erp_times(:)');
+    if numel(ERP_times) ~= size(eeg_data, 2)
+        error('ERP time-axis length (%d) does not match data (%d samples).', ...
+            numel(ERP_times), size(eeg_data, 2));
+    end
 
     [~, timepoint_idx] = min(abs(ERP_times - timepoint_ms));
 
@@ -571,8 +585,8 @@ function [RSM_timepoint, bin_mapping] = calculate_ERP_RSM_from_cache(cached_erp,
         timepoint_data = zscore(timepoint_data, 0, 2);
     end
 
-    RSM_timepoint = corr(timepoint_data, 'Type', 'Spearman');
-    RSM_timepoint(eye(size(RSM_timepoint)) == 1) = 1;
+    RDM_timepoint = 1 - corr(timepoint_data, 'Type', 'Spearman'); % EEG RDM.
+    RDM_timepoint(eye(size(RDM_timepoint)) == 1) = 0;
     bin_mapping = non_empty_bins;
 end
 
@@ -591,22 +605,119 @@ function condition_indices = get_condition_indices(condition, bin_mapping)
     end
 end
 
-function RSM_subset = get_cnn_rsm_subset(RSM_images, condition, bin_mapping, condition_indices)
+function RDM_subset = get_cnn_rdm_subset(RDM_images, condition, bin_mapping, condition_indices)
     switch condition
         case 'good_attended'
             mapped_indices = bin_mapping(condition_indices);
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'bad_attended'
             mapped_indices = bin_mapping(condition_indices) - 360;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'good_distracted'
             mapped_indices = bin_mapping(condition_indices) - 360;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         case 'bad_distracted'
             mapped_indices = bin_mapping(condition_indices) - 720;
-            RSM_subset = RSM_images(mapped_indices, mapped_indices);
+            RDM_subset = RDM_images(mapped_indices, mapped_indices);
         otherwise
             error('Unknown condition: %s', condition);
+    end
+end
+
+function create_fdr_visualization(timecourse_RSA, selected_times, ...
+        conditions, rdm_layers, result_dir, ttest_results)
+    % Create one publication-quality 2x2 figure for all four conditions.
+    fprintf('Creating combined ResNet50-ImageNet FDR figure...\n');
+
+    num_conditions = numel(conditions);
+    num_layers = numel(rdm_layers);
+    all_mean_rsa = cell(num_conditions, 1);
+    global_min = inf;
+    global_max = -inf;
+
+    % Calculate condition means and one shared color scale. Zeros represent
+    % missing/uncomputed participant values in the existing RSA arrays.
+    for cond_idx = 1:num_conditions
+        condition_data = squeeze(timecourse_RSA(:, :, cond_idx, :));
+        condition_data(condition_data == 0) = NaN;
+        mean_rsa = squeeze(mean(condition_data, 1, 'omitnan'));
+        all_mean_rsa{cond_idx} = mean_rsa;
+
+        valid_values = mean_rsa(isfinite(mean_rsa));
+        if ~isempty(valid_values)
+            global_min = min(global_min, min(valid_values));
+            global_max = max(global_max, max(valid_values));
+        end
+    end
+
+    if ~isfinite(global_min) || ~isfinite(global_max)
+        error('Cannot plot the FDR figure because no finite RSA values were found.');
+    end
+    if global_min == global_max
+        global_min = global_min - eps(global_min);
+        global_max = global_max + eps(global_max);
+    end
+
+    fig = figure('Color', 'white', 'Position', [50, 50, 2000, 1050]);
+    layout = tiledlayout(fig, 2, 2, 'TileSpacing', 'compact', ...
+        'Padding', 'compact');
+    condition_titles = {'Good-Attended Condition', 'Bad-Attended Condition', ...
+        'Good-Distracted Condition', 'Bad-Distracted Condition'};
+
+    % Always label the first and final CNN layers; intermediate ticks keep
+    % the 49-layer depth readable when the figure is reduced for the paper.
+    layer_ticks = unique([1, 10:10:num_layers, num_layers]);
+
+    for cond_idx = 1:num_conditions
+        ax = nexttile(layout, cond_idx);
+        imagesc(ax, selected_times, 1:num_layers, all_mean_rsa{cond_idx});
+        set(ax, 'YDir', 'reverse', 'FontSize', 16, 'LineWidth', 2, ...
+            'Box', 'on', 'YTick', layer_ticks);
+        clim(ax, [global_min, global_max]);
+        colormap(ax, jet);
+
+        xlabel(ax, 'Time (ms)', 'FontSize', 20, 'FontWeight', 'bold');
+        ylabel(ax, 'CNN Layer', 'FontSize', 20, 'FontWeight', 'bold');
+        title(ax, condition_titles{cond_idx}, 'FontSize', 20, ...
+            'FontWeight', 'bold');
+
+        cb = colorbar(ax);
+        cb.FontSize = 16;
+        cb.Label.String = 'RSA (\rho)';
+        cb.Label.FontSize = 18;
+
+        sig_mask = create_fdr_significance_mask(ttest_results, ...
+            conditions{cond_idx}, num_layers, selected_times);
+        if any(sig_mask(:))
+            hold(ax, 'on');
+            contour(ax, selected_times, 1:num_layers, double(sig_mask), ...
+                [0.5 0.5], 'k-', 'LineWidth', 2);
+            hold(ax, 'off');
+        end
+    end
+
+    output_file = fullfile(result_dir, ...
+        'ResNet50_ImageNet_timecourse_RSA_all_conditions.png');
+    exportgraphics(fig, output_file, 'Resolution', 300);
+    close(fig);
+    fprintf('Combined FDR figure saved to: %s\n', output_file);
+end
+
+function sig_mask = create_fdr_significance_mask(ttest_results, ...
+        condition_name, num_layers, selected_times)
+    % Convert the long-form statistics table into layer-by-time mask.
+    sig_mask = false(num_layers, numel(selected_times));
+    condition_rows = strcmp(ttest_results.Condition, condition_name);
+    condition_data = ttest_results(condition_rows, :);
+
+    for row_idx = 1:height(condition_data)
+        layer_idx = condition_data.LayerNumber(row_idx);
+        time_idx = find(selected_times == ...
+            condition_data.Timepoint_ms(row_idx), 1);
+        if layer_idx >= 1 && layer_idx <= num_layers && ~isempty(time_idx)
+            sig_mask(layer_idx, time_idx) = ...
+                logical(condition_data.Significant_FDR(row_idx));
+        end
     end
 end
 

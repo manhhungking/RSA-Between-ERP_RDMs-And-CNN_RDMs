@@ -108,13 +108,6 @@ for cond = 1:length(conditions)
 
             RSM_images = mat_data.(mat_vars{1});  % Access the first variable dynamically
 
-            % Define ERP_times manually based on the provided epoch range and sampling rate
-            num_timepoints = 175;
-            start_time = -100;  % Start of epoch in ms
-            end_time = 600;     % End of epoch in ms
-            ERP_times = linspace(start_time, end_time, num_timepoints);
-            % disp(['Number of timepoints: ', num2str(num_timepoints)]);
-
             num_participants = 39;
             % Initialize storage for results
             all_rho_values_good_attended = zeros(num_participants, 1);
@@ -474,7 +467,11 @@ function [RSM_matrices, bin_mapping] = calculate_ERP_RSM(participant, cluster_ra
 
 
     % Find the indices corresponding to the cluster range
-    time_values = -100:4:596;
+    time_values = double(ERP.times(:)');
+    if numel(time_values) ~= size(data, 2)
+        error('ERP time-axis length (%d) does not match data (%d samples).', ...
+            numel(time_values), size(data, 2));
+    end
     time_indices = time_values >= cluster_range(1) & time_values < cluster_range(2);
 
     % Average ERP data across the selected time range
