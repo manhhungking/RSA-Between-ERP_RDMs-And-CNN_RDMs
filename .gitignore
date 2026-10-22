@@ -1,8 +1,17 @@
+# Large/raw analysis data and trained-model artifacts stay local.
 *.set
 *.erp
 *.mat
 *.pth.tar
 *.RData
+Model_FineTuning/best_model_*.keras
+Model_FineTuning/training_history_*.pkl
+
+# Reproducible intermediate tables stay local. Reader-facing consolidated
+# workbooks (.xlsx) and manuscript-ready figures remain versioned.
+*.csv
+
+# Python environments and bytecode.
 .venv/
 **/.venv/
 __pycache__/
@@ -17,11 +26,6 @@ RSA_Outputs/matlab_jobs/
 *.m~
 matlab_crash_dump.*
 java.log
-
-# Reproducible tabular result exports are not versioned.
-RSA_Outputs/**/*.csv
-RSA_Difference_Significant/**/*.csv
-Model_FineTuning/RSA_Outputs/**/*.csv
 
 # Large/reproducible searchlight intermediates retained locally in the repo.
 RSA_Outputs/Searchlight/RSM_Output/

@@ -1,4 +1,4 @@
-"""Standardize and audit preprocessing in the six primary CNN notebooks."""
+"""Standardize and audit preprocessing in the primary CNN notebooks."""
 
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ NOTEBOOKS = (
     "ResNet18-Places365.ipynb",
     "ResNet50-ImageNet.ipynb",
     "ResNet50-Places365.ipynb",
+    "VGG16-ImageNet.ipynb",
+    "VGG16-Places365.ipynb",
 )
 
 STIMULUS_MEAN = "[0.4548, 0.4673, 0.4480]"
@@ -70,6 +72,28 @@ def audit(path: Path) -> tuple[int, int]:
     notebook = nbformat.read(path, as_version=4)
     nbformat.validate(notebook)
     lines = active_code_lines(notebook)
+
+    if path.name.startswith("VGG16-"):
+        source = "\n".join(lines)
+        required = (
+            "image_dataset_from_directory",
+            "tf.image.central_crop",
+            STIMULUS_MEAN,
+            STIMULUS_STD,
+            'include_top=True',
+            'get_layer("fc2")' if "ImageNet" in path.name else 'get_layer("drop_fc2")',
+        )
+        missing = [token for token in required if token not in source]
+        forbidden = [
+            token for token in ("ImageDataGenerator", "preprocess_input")
+            if token in source
+        ]
+        if missing or forbidden:
+            raise RuntimeError(
+                f"VGG pipeline audit failed for {path.name}; "
+                f"missing={missing}, forbidden={forbidden}"
+            )
+        return 1, 1
 
     resize_lines = [line for line in lines if ".Resize(" in line]
     normalization_lines = [line for line in lines if ".Normalize(" in line]
