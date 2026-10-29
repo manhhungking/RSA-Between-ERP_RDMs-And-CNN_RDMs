@@ -6,6 +6,7 @@
 *.RData
 Model_FineTuning/best_model_*.keras
 Model_FineTuning/training_history_*.pkl
+Model_FineTuning/scenes_split/
 
 # Reproducible intermediate tables stay local. Reader-facing consolidated
 # workbooks (.xlsx) and manuscript-ready figures remain versioned.
@@ -14,6 +15,8 @@ Model_FineTuning/training_history_*.pkl
 # Canonical compact tables and SHA-256 manifests are intentionally versioned.
 !RSA_Outputs/Canonical_Eye0p80_2026/Tables/*.csv
 !RSA_Outputs/Canonical_Eye0p80_2026/provenance/*.csv
+!RSA_Outputs/BA_Explanatory_Audit_Canonical_Eye0p80/Tables/*.csv
+!RSA_Outputs/JOV_Final_Analysis_Handoff/Tables/*.csv
 
 # Python environments and bytecode.
 .venv/
@@ -38,12 +41,21 @@ RSA_Outputs/Searchlight/Individual_RSA_Results/
 
 # Outputs produced by retained legacy scripts are local archival artifacts.
 RSA_Outputs/legacy/
+RSA_Outputs/Integrity_Audit/
+RSA_Outputs/Sensitivity_Rebuilt_ERP/
+RSA_Outputs/Condition_ROI/
+RSA_Outputs/DeltaRSA/
+RSA_Outputs/Canonical_Manuscript_Results/
 
 # Verified legacy snapshot and reproducible canonical binary caches remain
 # local. Their checksum manifests are versioned in Canonical_Eye0p80_2026.
 RSA_Outputs/Archive_Legacy_PreEye0p80_20261029/
 RSA_Outputs/Canonical_Eye0p80_2026/cache/
 RSA_Outputs/Canonical_Eye0p80_2026/Statistics/
+
+# Local historical material removed from the active repository tree. The
+# archive is checksummed separately and is not required by the canonical run.
+Archive/
 
 # Large audit/sensitivity binaries are reproducible and excluded globally by
 # *.mat. Keep runtime scratch and machine-generated logs out as well.

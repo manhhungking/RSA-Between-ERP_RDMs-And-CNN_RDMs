@@ -1,0 +1,9 @@
+Priority,Figure,Path,RecommendedPlacement
+Primary,ResNet50-Places365 temporal/layer RSA,RSA_Outputs/Canonical_Eye0p80_2026/Figures/resnet50_places365_time_resolved_RSA.pdf,Results: RQ2/RQ4
+Primary,ERP-motivated ROI contrasts,RSA_Outputs/JOV_Final_Analysis_Handoff/Figures/R50P_N300_ROI_sensitivity.pdf,Results: RQ3
+Primary,Architecture/pretraining summary,RSA_Outputs/JOV_Final_Analysis_Handoff/Figures/architecture_pretraining_summary.pdf,Results: RQ1
+Supplement,Stimulus counterbalancing,RSA_Outputs/JOV_Final_Analysis_Handoff/Figures/stimulus_counterbalancing_audit.pdf,Appendix / limitations
+Supplement,BA temporal profiles,RSA_Outputs/BA_Explanatory_Audit_Canonical_Eye0p80/Figures/BA_condition_temporal_profiles.pdf,Appendix: BA diagnostics
+Supplement,BA mechanism components,RSA_Outputs/BA_Explanatory_Audit_Canonical_Eye0p80/Figures/BA_mechanism_components.pdf,Appendix: BA diagnostics
+Supplement,ResNet18 delta RSA,RSA_Outputs/Canonical_Eye0p80_2026/Figures/resnet18_delta_RSA.pdf,Appendix or RQ1 follow-up
+Supplement,ResNet50-Places365 pointwise BY t map,RSA_Outputs/Canonical_Eye0p80_2026/Figures/resnet50_places365_one_sample_t_BY_FDR.pdf,Appendix: RQ4

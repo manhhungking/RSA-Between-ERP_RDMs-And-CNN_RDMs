@@ -1,0 +1,5 @@
+Condition,BYFirstLayer,BYLastLayer,BYFirstTimeMs,BYLastTimeMs,ClusterFirstLayer,ClusterLastLayer,ClusterFirstTimeMs,ClusterLastTimeMs
+Good-attended,7,48,96,448,7,48,56,560
+Bad-attended,32,41,104,496,14,48,88,508
+Good-distracted,24,49,116,196,1,49,84,528
+Bad-distracted,7,44,84,140,6,49,60,520

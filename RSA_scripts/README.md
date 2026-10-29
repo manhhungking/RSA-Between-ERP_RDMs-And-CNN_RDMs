@@ -1,15 +1,36 @@
-# MATLAB analysis scripts
+# MATLAB/Python RSA scripts
 
-The six `<Model>-<Dataset>` directories are the primary RSA pipeline. Each
-contains one FDR time-course script and one time-only cluster-permutation
-script. The FDR scripts use the Benjamini–Yekutieli (`'dep'`) correction.
+Only two script groups are active.
 
-- `Delta_RSA/`: Places365-minus-ImageNet analyses and neural-alignment output.
-- `utilities/`: small validation and figure-regeneration helpers.
-- `legacy/`: older exploratory variants retained for reference; these are not
-  part of the primary six-model pipeline.
+## `Canonical_Eye0p80/`
 
-Primary scripts resolve their output directory from their own file location
-and write to the repository-level `RSA_Outputs/` tree. The six essential MAT
-caches live locally in `RSA_Outputs/cache/`; they are ignored by Git because
-of their size but remain available to every primary analysis script.
+The authoritative pipeline for the frozen Eye-0.80 EEG dataset:
+
+1. `Build_Canonical_Eye0p80_AllSix.m` constructs all six participant-level RSA caches.
+2. `Run_Canonical_Eye0p80_Inference.m` performs BY-FDR, temporal clusters, ROI contrasts, pretraining ΔRSA, peak, and coverage analyses.
+3. `Validate_Canonical_Eye0p80.m` checks dimensions, cache equality, independent t statistics, BY decisions, and permutation controls.
+4. `Generate_Canonical_RSA_Figures.m` and `Generate_Canonical_Tstat_Figures.m` create canonical figures without changing inference.
+5. `Generate_JOV_Final_Handoff.m` builds manuscript-ready summaries and the explicitly exploratory 250–400-ms primary-model sensitivity.
+
+BA scripts in this directory read frozen canonical caches and write only to the BA audit folder.
+
+## `Integrity_Audit/`
+
+Independent provenance and numerical controls for stimulus/RDM ordering, stored-RDM integrity, AlexNet–ImageNet deep-RDM reconstruction, EEG normalization, missing-bin handling, reliability, cache comparisons, and N300 reproducibility.
+
+These scripts write to `RSA_Outputs/Integrity_Audit/`, which is local and Git-ignored. The canonical builder requires the four rebuilt AlexNet–ImageNet deep RDMs in `RSA_Outputs/Integrity_Audit/Full_Rebuild/`.
+
+## Historical scripts
+
+Former per-model, searchlight, legacy, condition-ROI, delta-RSA, notebook, and utility pipelines are not canonical dependencies. They remain locally in:
+
+`Archive/Historical_Analyses_PreCanonicalEye0p80/`
+
+Do not use archived scripts to generate manuscript values. Resolved historical discrepancies are documented in `JOV_RESEARCH_MASTER_HANDOFF.md`.
+
+## Output rules
+
+- Do not overwrite `Canonical_Eye0p80_2026/cache/` or `Statistics/` without an intentional full rebuild and refreshed provenance.
+- Keep inference and figure export separable.
+- Preserve N=34, 5/17/49 layers, −100:4:596 ms, and the established correction families.
+- Never infer condition differences from nonidentical condition-specific significance masks.

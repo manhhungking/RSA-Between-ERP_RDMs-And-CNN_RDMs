@@ -1,0 +1,11 @@
+ResearchQuestion,Status,Claim
+RQ1,Supported,"Peak and cluster coverage differ descriptively across architectures/pretraining sources; these are not direct corrected between-model tests."
+RQ1,Supported,"The only BY-significant pretraining ROI contrast is ResNet18 BA, 80-200 ms, Places365 minus ImageNet."
+RQ1,Unsupported,"Places365 is globally superior to ImageNet across architectures or conditions."
+RQ2,Supported,"Positive correspondence is temporally and layer distributed, with corrected point-wise cells and temporal clusters concentrated in model/condition-specific regions."
+RQ2,Unsupported,"Different significant masks prove layer or condition differences without a direct contrast."
+RQ3,Supported,"No model-level attention, representativeness, interaction, or BA-BD contrast survives canonical BY correction in either established ROI."
+RQ3,Supported,"BA has lower descriptive early RSA and fewer cluster-forming cells, but comparable valid stimulus counts and no excess participant variability."
+RQ3,Exploratory,"The 250-400 ms ResNet50-Places365 sensitivity is an ERP-motivated robustness analysis and does not replace 250-350 ms."
+RQ4,Supported,"BY-FDR tests individual layer-condition-time cells; cluster permutation tests contiguous positive temporal effects with max-cluster-mass correction across layers within condition."
+RQ4,Supported,"The two procedures answer complementary questions and need not yield identical masks."
