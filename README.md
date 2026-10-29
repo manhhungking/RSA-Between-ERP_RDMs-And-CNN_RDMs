@@ -6,6 +6,45 @@ This repository contains the analysis workflow used in the IEEE Access paper:
 
 Main paper file in this repo: [IEEE_Access_EEG_CNN_corresponding.pdf](IEEE_Access_EEG_CNN_corresponding.pdf)
 
+## Canonical analysis (Eye = 0.80, frozen 2026-10-29)
+
+The current reproducible source of truth is the external ERP dataset
+`EEG_Reprocessed_PaperMethod_ICLabelEye0p80_2026` (S6-S39, N=34), using
+ICLabel Eye >= 0.80 and Muscle >= 0.90. The legacy ERP/RSA analysis is retained
+only for sensitivity comparisons and must not be reported as if it came from
+the new pipeline.
+
+Run the canonical workflow in this order from MATLAB R2023a:
+
+1. `RSA_scripts/Canonical_Eye0p80/Build_Canonical_Eye0p80_AllSix.m`
+2. `RSA_scripts/Canonical_Eye0p80/Run_Canonical_Eye0p80_Inference.m`
+3. `RSA_scripts/Canonical_Eye0p80/Validate_Canonical_Eye0p80.m`
+4. `RSA_scripts/Canonical_Eye0p80/Export_Canonical_Figures_Isolated.ps1`
+
+Figure exports are deliberately isolated from inference because repeated
+`exportgraphics` calls can trigger a Windows MATLAB heap failure on this
+workstation. A rendering failure therefore cannot invalidate or truncate the
+statistical tables.
+
+Then run `Freeze_Canonical_EEG_Provenance.ps1` to refresh SHA-256 manifests.
+Large ERPsets, RSA caches, and the verified legacy archive remain local and
+are Git-ignored. Small tables, figures, validation reports, configuration, and
+provenance manifests are versioned under
+`RSA_Outputs/Canonical_Eye0p80_2026/`.
+
+Canonical invariants enforced by the scripts are: participant IDs S6-S39
+including S19; time axis -100:4:596 ms; four bin ranges 1-360, 721-1080,
+361-720, and 1081-1440 for good-attended, bad-attended, good-distracted, and
+bad-distracted respectively; accepted bins defined by
+`ERP.ntrials.accepted > 0`; electrode-wise z-scoring across all accepted bins
+before condition splitting; and convolutional layer inventories 5/17/49.
+
+For AlexNet-ImageNet, `features_0` uses the stored RDM, while
+`features_3/6/8/10` use the independently checkpoint-rebuilt RDMs documented
+by the integrity audit. See
+[`CANONICAL_RESULTS_REPORT.md`](RSA_Outputs/Canonical_Eye0p80_2026/CANONICAL_RESULTS_REPORT.md)
+and [`CANONICAL_VALIDATION.md`](RSA_Outputs/Canonical_Eye0p80_2026/CANONICAL_VALIDATION.md).
+
 ---
 
 ## 1) What this project does

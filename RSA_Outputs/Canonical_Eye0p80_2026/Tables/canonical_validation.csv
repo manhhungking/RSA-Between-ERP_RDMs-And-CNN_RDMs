@@ -1,0 +1,7 @@
+Cache,Layers,CombinedCacheMaxError,BYSignificantCells
+alexnet_places365,5,0,104
+alexnet_imagenet,5,0,103
+resnet18_places365,17,0,140
+resnet18_imagenet,17,0,31
+resnet50_places365,49,0,287
+resnet50_imagenet,49,0,173

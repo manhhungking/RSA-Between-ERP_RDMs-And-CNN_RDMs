@@ -276,12 +276,12 @@ if ~exist(output_dir, 'dir')
     mkdir(output_dir);
 end
 
-pdf_file = fullfile(output_dir, 'ERP_representative8_waveforms_with_channels.pdf');
+pdf_file = fullfile(output_dir, 'ERP_representative_waveforms_with_channels.pdf');
 exportgraphics(fig, pdf_file, 'ContentType', 'vector', 'BackgroundColor', 'white');
 fprintf('\nSaved PDF:\n  %s\n', pdf_file);
 
 if export_png
-    png_file = fullfile(output_dir, 'ERP_representative8_waveforms_with_channels.png');
+    png_file = fullfile(output_dir, 'ERP_representative_waveforms_with_channels.png');
     exportgraphics(fig, png_file, 'Resolution', 600, 'BackgroundColor', 'white');
     fprintf('Saved PNG:\n  %s\n', png_file);
 end
@@ -709,8 +709,27 @@ function plot_channel_location_map(ax, ERP, selected_indices, selected_labels)
     excluded = ismember(normalized_labels, excluded_labels);
     finite_coordinates = isfinite(map_x) & isfinite(map_y);
     scalp_channels = ~excluded & finite_coordinates;
-    if nnz(scalp_channels) < 3
-        error('Too few usable scalp-channel coordinates remain after exclusions.');
+    scalp_indices = find(scalp_channels);
+
+    % This experiment was recorded with exactly 26 scalp electrodes plus
+    % four non-scalp eye/reference channels (lhe, rhe, LE, and A2). Check
+    % the complete label set explicitly so an incomplete or wrong montage
+    % cannot silently produce a publication figure.
+    expected_scalp_labels = lower(string({ ...
+        'MiPf', 'LLPf', 'RLPf', 'LMPf', 'RMPf', 'LDFr', 'RDFr', ...
+        'LMFr', 'RMFr', 'LLFr', 'RLFr', 'LMCe', 'RMCe', 'LDCe', ...
+        'RDCe', 'MiCe', 'MiPa', 'LLTe', 'RLTe', 'LDPa', 'RDPa', ...
+        'LLOc', 'RLOc', 'LMOc', 'RMOc', 'MiOc'}));
+    actual_scalp_labels = normalized_labels(scalp_indices);
+    missing_scalp_labels = setdiff(expected_scalp_labels, actual_scalp_labels);
+    unexpected_scalp_labels = setdiff(actual_scalp_labels, expected_scalp_labels);
+    if numel(scalp_indices) ~= 26 || ~isempty(missing_scalp_labels) || ...
+            ~isempty(unexpected_scalp_labels)
+        error(['Expected exactly the verified 26-electrode scalp montage after ' ...
+            'excluding lhe, rhe, LE, and A2. Found %d channels. Missing: %s. ' ...
+            'Unexpected: %s.'], numel(scalp_indices), ...
+            strjoin(missing_scalp_labels, ', '), ...
+            strjoin(unexpected_scalp_labels, ', '));
     end
 
     head_radius = max(hypot(map_x(scalp_channels), map_y(scalp_channels)));
@@ -762,10 +781,10 @@ function plot_channel_location_map(ax, ERP, selected_indices, selected_labels)
             'VerticalAlignment', 'middle');
     end
 
-    title(ax, 'Selected electrode locations', 'FontName', 'Arial', ...
+    title(ax, 'Scalp locations (n = 26)', 'FontName', 'Arial', ...
         'FontSize', 10.5, 'FontWeight', 'bold');
-    fprintf('Channel map coordinates: %s (excluded lhe, rhe, LE, A2 when present).\n', ...
-        coordinate_source);
+    fprintf(['Channel map coordinates: %s. Plotted %d verified scalp electrodes; ' ...
+        'excluded lhe, rhe, LE, and A2.\n'], coordinate_source, numel(scalp_indices));
     axis(ax, 'equal');
     xlim(ax, 1.25*head_radius*[-1 1]);
     ylim(ax, 1.25*head_radius*[-1 1]);

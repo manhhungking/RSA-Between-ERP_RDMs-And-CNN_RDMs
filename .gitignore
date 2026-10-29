@@ -11,6 +11,10 @@ Model_FineTuning/training_history_*.pkl
 # workbooks (.xlsx) and manuscript-ready figures remain versioned.
 *.csv
 
+# Canonical compact tables and SHA-256 manifests are intentionally versioned.
+!RSA_Outputs/Canonical_Eye0p80_2026/Tables/*.csv
+!RSA_Outputs/Canonical_Eye0p80_2026/provenance/*.csv
+
 # Python environments and bytecode.
 .venv/
 **/.venv/
@@ -20,6 +24,7 @@ __pycache__/
 # Local MATLAB/Jupyter/Codex runtime artifacts (never analysis inputs).
 RSA_Outputs/matlab_jobs/
 .matlab_parallel_jobs/
+**/matlab_parallel_jobs/
 .jupyter_runtime_umap/
 **/.ipynb_checkpoints/
 *.asv
@@ -33,3 +38,14 @@ RSA_Outputs/Searchlight/Individual_RSA_Results/
 
 # Outputs produced by retained legacy scripts are local archival artifacts.
 RSA_Outputs/legacy/
+
+# Verified legacy snapshot and reproducible canonical binary caches remain
+# local. Their checksum manifests are versioned in Canonical_Eye0p80_2026.
+RSA_Outputs/Archive_Legacy_PreEye0p80_20261029/
+RSA_Outputs/Canonical_Eye0p80_2026/cache/
+RSA_Outputs/Canonical_Eye0p80_2026/Statistics/
+
+# Large audit/sensitivity binaries are reproducible and excluded globally by
+# *.mat. Keep runtime scratch and machine-generated logs out as well.
+*.log
+*.metadata.txt

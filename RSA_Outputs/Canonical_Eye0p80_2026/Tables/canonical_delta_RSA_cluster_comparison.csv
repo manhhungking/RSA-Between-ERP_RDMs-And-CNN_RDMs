@@ -1,0 +1,13 @@
+Model,Condition,SignificantClusters,PoststimCoverage,LegacySignificantClusters,LegacyPoststimCoverage,ChangedMaskCells
+AlexNet,Good-attended,0,0,0,0,0
+AlexNet,Bad-attended,0,0,0,0,0
+AlexNet,Good-distracted,0,0,0,0,0
+AlexNet,Bad-distracted,1,0.024,1,0.0226666666666667,1
+ResNet18,Good-attended,0,0,0,0,0
+ResNet18,Bad-attended,2,0.02,2,0.0196078431372549,1
+ResNet18,Good-distracted,3,0.0274509803921569,3,0.0317647058823529,23
+ResNet18,Bad-distracted,1,0.00823529411764706,1,0.00784313725490196,1
+ResNet50,Good-attended,0,0,0,0,0
+ResNet50,Bad-attended,3,0.0108843537414966,3,0.0115646258503401,59
+ResNet50,Good-distracted,1,0.00258503401360544,1,0.00258503401360544,0
+ResNet50,Bad-distracted,0,0,0,0,0

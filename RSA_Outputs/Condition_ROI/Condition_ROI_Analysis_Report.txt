@@ -1,0 +1,143 @@
+CONDITION-LEVEL ROI ANALYSIS REPORT
+Generated: 25-Oct-2026 23:26:50
+
+This pipeline is separate from the Places365-minus-ImageNet Delta RSA ROI analysis.
+
+CONDITION ORDER
+1 good-attended; 2 bad-attended; 3 good-distracted; 4 bad-distracted.
+
+PLANNED CONTRASTS
+Attention: 0.5*GA + 0.5*BA - 0.5*GD - 0.5*BD.
+Representativeness: 0.5*GA - 0.5*BA + 0.5*GD - 0.5*BD.
+Interaction: GA - BA - GD + BD.
+Bad simple attention effect: BA - BD.
+
+Inference uses 10,000 two-sided participant sign flips and 10,000 participant bootstrap resamples (seed 42; alpha 0.050). Raw Spearman RSA values are used.
+T statistics and t confidence intervals are descriptive; BY-FDR uses permutation p-values.
+Layer-wise BY-FDR families contain all layers x two ROIs x four contrasts within each model-pretraining combination.
+Primary model-level BY-FDR covers eight ResNet50-Places365 tests. Each other model-pretraining combination forms a separate secondary family of eight tests.
+
+ROI SAMPLING
+ROI_80_200ms requested 80-200 ms; actual samples 80-200 ms (31 samples).
+ROI_250_350ms requested 250-350 ms; actual samples 252-348 ms (25 samples).
+
+STIMULUS AUDIT
+Valid bins were identified from finite, nonzero EEG data in scalp channels 4-29.
+good_attended: mean 176.912, SD 5.496, range 152-180 valid stimuli.
+bad_attended: mean 177.059, SD 5.651, range 152-180 valid stimuli.
+good_distracted: mean 174.500, SD 14.024, range 102-180 valid stimuli.
+bad_distracted: mean 174.324, SD 12.718, range 111-180 valid stimuli.
+Mapped CNN stimulus-ID overlap between every pair of conditions: min 0, max 0.
+Across participants, absolute attended-minus-distracted assignment imbalance per stimulus: mean 4.496, range 0-20.
+Post-hoc sensitivity threshold: >= 150 stimuli in every condition; retained 33/34 participants.
+Sensitivity exclusion(s): 19.
+Because condition stimulus sets are disjoint, these contrasts generalize over participants, not paired image IDs.
+
+CACHE QC
+Minimum finite participant count over all layer-time cells: 34.
+Minimum finite value fraction: 1.00000000.
+
+RELIABILITY / STABILITY LIMITATION
+True independent-trial or independent-stimulus reliability cannot be estimated from the cached RSA coefficients alone.
+The workbook therefore reports only descriptive alternating-time-bin stability. Adjacent 4-ms samples are autocorrelated, so this must not be described as independent split-half reliability.
+Median alternating-bin Pearson r: 0.9959.
+
+ARCHITECTURE-LEVEL RESULTS (N=34; ResNet50-Places365 primary)
+AlexNet-ImageNet | ROI_80_200ms | Attention: mean=-0.00004231, t(33)=-0.0448, p_perm=0.96360364, q_BY=1, bootstrap95=[-0.00179649,+0.00186687], dz=-0.0077
+AlexNet-ImageNet | ROI_80_200ms | Representativeness: mean=+0.00188254, t(33)=+2.1283, p_perm=0.04449555, q_BY=0.4837302, bootstrap95=[+0.00016401,+0.00360204], dz=+0.3650
+AlexNet-ImageNet | ROI_80_200ms | Attention_x_Representativeness: mean=+0.00421176, t(33)=+2.1674, p_perm=0.03959604, q_BY=0.4837302, bootstrap95=[+0.00053826,+0.00801839], dz=+0.3717
+AlexNet-ImageNet | ROI_80_200ms | Bad_Attention_SimpleEffect: mean=-0.00214818, t(33)=-1.5670, p_perm=0.12218778, q_BY=0.67287414, bootstrap95=[-0.00473325,+0.00058474], dz=-0.2687
+AlexNet-ImageNet | ROI_250_350ms | Attention: mean=+0.00111285, t(33)=+1.4318, p_perm=0.15878412, q_BY=0.69048409, bootstrap95=[-0.00042806,+0.00257857], dz=+0.2455
+AlexNet-ImageNet | ROI_250_350ms | Representativeness: mean=+0.00124833, t(33)=+1.6011, p_perm=0.12378762, q_BY=0.67287414, bootstrap95=[-0.00028273,+0.00269894], dz=+0.2746
+AlexNet-ImageNet | ROI_250_350ms | Attention_x_Representativeness: mean=+0.00079305, t(33)=+0.5057, p_perm=0.61343866, q_BY=1, bootstrap95=[-0.00233846,+0.00369357], dz=+0.0867
+AlexNet-ImageNet | ROI_250_350ms | Bad_Attention_SimpleEffect: mean=+0.00071632, t(33)=+0.6456, p_perm=0.53124688, q_BY=1, bootstrap95=[-0.00136813,+0.00295385], dz=+0.1107
+AlexNet-Places365 | ROI_80_200ms | Attention: mean=-0.00042109, t(33)=-0.4611, p_perm=0.65353465, q_BY=1, bootstrap95=[-0.00212594,+0.00140667], dz=-0.0791
+AlexNet-Places365 | ROI_80_200ms | Representativeness: mean=+0.00149967, t(33)=+1.6764, p_perm=0.099990001, q_BY=0.54351708, bootstrap95=[-0.00021436,+0.00323833], dz=+0.2875
+AlexNet-Places365 | ROI_80_200ms | Attention_x_Representativeness: mean=+0.00444992, t(33)=+2.4132, p_perm=0.01849815, q_BY=0.40220264, bootstrap95=[+0.00087492,+0.00808200], dz=+0.4139
+AlexNet-Places365 | ROI_80_200ms | Bad_Attention_SimpleEffect: mean=-0.00264605, t(33)=-2.0131, p_perm=0.052894711, q_BY=0.54351708, bootstrap95=[-0.00511749,-0.00005914], dz=-0.3452
+AlexNet-Places365 | ROI_250_350ms | Attention: mean=+0.00131586, t(33)=+1.7010, p_perm=0.098390161, q_BY=0.54351708, bootstrap95=[-0.00019997,+0.00279375], dz=+0.2917
+AlexNet-Places365 | ROI_250_350ms | Representativeness: mean=+0.00101359, t(33)=+1.1844, p_perm=0.24277572, q_BY=1, bootstrap95=[-0.00066223,+0.00266693], dz=+0.2031
+AlexNet-Places365 | ROI_250_350ms | Attention_x_Representativeness: mean=+0.00064753, t(33)=+0.4052, p_perm=0.69283072, q_BY=1, bootstrap95=[-0.00257775,+0.00363551], dz=+0.0695
+AlexNet-Places365 | ROI_250_350ms | Bad_Attention_SimpleEffect: mean=+0.00099210, t(33)=+0.9120, p_perm=0.36986301, q_BY=1, bootstrap95=[-0.00102950,+0.00314712], dz=+0.1564
+ResNet18-ImageNet | ROI_80_200ms | Attention: mean=-0.00123930, t(33)=-1.6544, p_perm=0.10448955, q_BY=0.56797535, bootstrap95=[-0.00269772,+0.00020061], dz=-0.2837
+ResNet18-ImageNet | ROI_80_200ms | Representativeness: mean=+0.00207610, t(33)=+2.5099, p_perm=0.01619838, q_BY=0.17609953, bootstrap95=[+0.00048312,+0.00367312], dz=+0.4304
+ResNet18-ImageNet | ROI_80_200ms | Attention_x_Representativeness: mean=+0.00255033, t(33)=+1.8893, p_perm=0.070392961, q_BY=0.51018136, bootstrap95=[-0.00010899,+0.00515465], dz=+0.3240
+ResNet18-ImageNet | ROI_80_200ms | Bad_Attention_SimpleEffect: mean=-0.00251446, t(33)=-2.5729, p_perm=0.01509849, q_BY=0.17609953, bootstrap95=[-0.00437641,-0.00058420], dz=-0.4412
+ResNet18-ImageNet | ROI_250_350ms | Attention: mean=-0.00075500, t(33)=-0.8457, p_perm=0.41575842, q_BY=1, bootstrap95=[-0.00246248,+0.00096630], dz=-0.1450
+ResNet18-ImageNet | ROI_250_350ms | Representativeness: mean=+0.00010979, t(33)=+0.1153, p_perm=0.90630937, q_BY=1, bootstrap95=[-0.00177380,+0.00190335], dz=+0.0198
+ResNet18-ImageNet | ROI_250_350ms | Attention_x_Representativeness: mean=+0.00125952, t(33)=+0.6503, p_perm=0.5190481, q_BY=1, bootstrap95=[-0.00251051,+0.00495723], dz=+0.1115
+ResNet18-ImageNet | ROI_250_350ms | Bad_Attention_SimpleEffect: mean=-0.00138476, t(33)=-0.9499, p_perm=0.34876512, q_BY=1, bootstrap95=[-0.00422281,+0.00143358], dz=-0.1629
+ResNet18-Places365 | ROI_80_200ms | Attention: mean=-0.00073209, t(33)=-1.1462, p_perm=0.26117388, q_BY=1, bootstrap95=[-0.00196895,+0.00049448], dz=-0.1966
+ResNet18-Places365 | ROI_80_200ms | Representativeness: mean=+0.00157488, t(33)=+2.0426, p_perm=0.04609539, q_BY=0.37321506, bootstrap95=[+0.00007486,+0.00307112], dz=+0.3503
+ResNet18-Places365 | ROI_80_200ms | Attention_x_Representativeness: mean=+0.00299265, t(33)=+2.0178, p_perm=0.051494851, q_BY=0.37321506, bootstrap95=[+0.00000725,+0.00586173], dz=+0.3460
+ResNet18-Places365 | ROI_80_200ms | Bad_Attention_SimpleEffect: mean=-0.00222842, t(33)=-2.1546, p_perm=0.03989601, q_BY=0.37321506, bootstrap95=[-0.00418524,-0.00026166], dz=-0.3695
+ResNet18-Places365 | ROI_250_350ms | Attention: mean=-0.00039905, t(33)=-0.5081, p_perm=0.61443856, q_BY=1, bootstrap95=[-0.00190742,+0.00110924], dz=-0.0871
+ResNet18-Places365 | ROI_250_350ms | Representativeness: mean=-0.00012285, t(33)=-0.1434, p_perm=0.88821118, q_BY=1, bootstrap95=[-0.00179534,+0.00151029], dz=-0.0246
+ResNet18-Places365 | ROI_250_350ms | Attention_x_Representativeness: mean=+0.00111149, t(33)=+0.6814, p_perm=0.49485051, q_BY=1, bootstrap95=[-0.00203279,+0.00421187], dz=+0.1169
+ResNet18-Places365 | ROI_250_350ms | Bad_Attention_SimpleEffect: mean=-0.00095480, t(33)=-0.7797, p_perm=0.44965503, q_BY=1, bootstrap95=[-0.00329593,+0.00144034], dz=-0.1337
+ResNet50-ImageNet | ROI_80_200ms | Attention: mean=-0.00106180, t(33)=-1.5029, p_perm=0.14268573, q_BY=0.77559887, bootstrap95=[-0.00242890,+0.00030378], dz=-0.2577
+ResNet50-ImageNet | ROI_80_200ms | Representativeness: mean=+0.00164297, t(33)=+2.0565, p_perm=0.050894911, q_BY=0.49061475, bootstrap95=[+0.00009532,+0.00321159], dz=+0.3527
+ResNet50-ImageNet | ROI_80_200ms | Attention_x_Representativeness: mean=+0.00254673, t(33)=+1.8811, p_perm=0.067693231, q_BY=0.49061475, bootstrap95=[-0.00011013,+0.00510752], dz=+0.3226
+ResNet50-ImageNet | ROI_80_200ms | Bad_Attention_SimpleEffect: mean=-0.00233516, t(33)=-2.3997, p_perm=0.02129787, q_BY=0.46307655, bootstrap95=[-0.00418468,-0.00045211], dz=-0.4115
+ResNet50-ImageNet | ROI_250_350ms | Attention: mean=-0.00067877, t(33)=-0.8437, p_perm=0.41175882, q_BY=1, bootstrap95=[-0.00221783,+0.00084973], dz=-0.1447
+ResNet50-ImageNet | ROI_250_350ms | Representativeness: mean=-0.00010565, t(33)=-0.1139, p_perm=0.91410859, q_BY=1, bootstrap95=[-0.00196117,+0.00161204], dz=-0.0195
+ResNet50-ImageNet | ROI_250_350ms | Attention_x_Representativeness: mean=+0.00157594, t(33)=+0.8725, p_perm=0.39386061, q_BY=1, bootstrap95=[-0.00203040,+0.00504973], dz=+0.1496
+ResNet50-ImageNet | ROI_250_350ms | Bad_Attention_SimpleEffect: mean=-0.00146673, t(33)=-1.0675, p_perm=0.29807019, q_BY=1, bootstrap95=[-0.00409650,+0.00115689], dz=-0.1831
+ResNet50-Places365 | ROI_80_200ms | Attention: mean=-0.00061529, t(33)=-1.0540, p_perm=0.31116888, q_BY=1, bootstrap95=[-0.00176402,+0.00049010], dz=-0.1808
+ResNet50-Places365 | ROI_80_200ms | Representativeness: mean=+0.00144028, t(33)=+2.0143, p_perm=0.055694431, q_BY=0.6239576, bootstrap95=[+0.00004679,+0.00281619], dz=+0.3455
+ResNet50-Places365 | ROI_80_200ms | Attention_x_Representativeness: mean=+0.00228545, t(33)=+1.6900, p_perm=0.10158984, q_BY=0.73628447, bootstrap95=[-0.00034427,+0.00484628], dz=+0.2898
+ResNet50-Places365 | ROI_80_200ms | Bad_Attention_SimpleEffect: mean=-0.00175801, t(33)=-1.9675, p_perm=0.057394261, q_BY=0.6239576, bootstrap95=[-0.00353818,-0.00000852], dz=-0.3374
+ResNet50-Places365 | ROI_250_350ms | Attention: mean=-0.00028001, t(33)=-0.4113, p_perm=0.6810319, q_BY=1, bootstrap95=[-0.00158072,+0.00103496], dz=-0.0705
+ResNet50-Places365 | ROI_250_350ms | Representativeness: mean=-0.00016483, t(33)=-0.2092, p_perm=0.8350165, q_BY=1, bootstrap95=[-0.00169979,+0.00133648], dz=-0.0359
+ResNet50-Places365 | ROI_250_350ms | Attention_x_Representativeness: mean=+0.00112934, t(33)=+0.7492, p_perm=0.46045395, q_BY=1, bootstrap95=[-0.00181577,+0.00414957], dz=+0.1285
+ResNet50-Places365 | ROI_250_350ms | Bad_Attention_SimpleEffect: mean=-0.00084469, t(33)=-0.7917, p_perm=0.44135586, q_BY=1, bootstrap95=[-0.00293115,+0.00118644], dz=-0.1358
+
+LAYER-WISE BY-SIGNIFICANT TEST COUNTS (PRIMARY)
+AlexNet|ImageNet|ROI_80_200ms|Attention: 0/5 layers.
+AlexNet|ImageNet|ROI_80_200ms|Representativeness: 0/5 layers.
+AlexNet|ImageNet|ROI_80_200ms|Attention_x_Representativeness: 0/5 layers.
+AlexNet|ImageNet|ROI_80_200ms|Bad_Attention_SimpleEffect: 0/5 layers.
+AlexNet|ImageNet|ROI_250_350ms|Attention: 0/5 layers.
+AlexNet|ImageNet|ROI_250_350ms|Representativeness: 0/5 layers.
+AlexNet|ImageNet|ROI_250_350ms|Attention_x_Representativeness: 0/5 layers.
+AlexNet|ImageNet|ROI_250_350ms|Bad_Attention_SimpleEffect: 0/5 layers.
+AlexNet|Places365|ROI_80_200ms|Attention: 0/5 layers.
+AlexNet|Places365|ROI_80_200ms|Representativeness: 0/5 layers.
+AlexNet|Places365|ROI_80_200ms|Attention_x_Representativeness: 0/5 layers.
+AlexNet|Places365|ROI_80_200ms|Bad_Attention_SimpleEffect: 0/5 layers.
+AlexNet|Places365|ROI_250_350ms|Attention: 0/5 layers.
+AlexNet|Places365|ROI_250_350ms|Representativeness: 0/5 layers.
+AlexNet|Places365|ROI_250_350ms|Attention_x_Representativeness: 0/5 layers.
+AlexNet|Places365|ROI_250_350ms|Bad_Attention_SimpleEffect: 0/5 layers.
+ResNet18|ImageNet|ROI_80_200ms|Attention: 0/17 layers.
+ResNet18|ImageNet|ROI_80_200ms|Representativeness: 0/17 layers.
+ResNet18|ImageNet|ROI_80_200ms|Attention_x_Representativeness: 0/17 layers.
+ResNet18|ImageNet|ROI_80_200ms|Bad_Attention_SimpleEffect: 0/17 layers.
+ResNet18|ImageNet|ROI_250_350ms|Attention: 0/17 layers.
+ResNet18|ImageNet|ROI_250_350ms|Representativeness: 0/17 layers.
+ResNet18|ImageNet|ROI_250_350ms|Attention_x_Representativeness: 0/17 layers.
+ResNet18|ImageNet|ROI_250_350ms|Bad_Attention_SimpleEffect: 0/17 layers.
+ResNet18|Places365|ROI_80_200ms|Attention: 0/17 layers.
+ResNet18|Places365|ROI_80_200ms|Representativeness: 0/17 layers.
+ResNet18|Places365|ROI_80_200ms|Attention_x_Representativeness: 0/17 layers.
+ResNet18|Places365|ROI_80_200ms|Bad_Attention_SimpleEffect: 0/17 layers.
+ResNet18|Places365|ROI_250_350ms|Attention: 0/17 layers.
+ResNet18|Places365|ROI_250_350ms|Representativeness: 0/17 layers.
+ResNet18|Places365|ROI_250_350ms|Attention_x_Representativeness: 0/17 layers.
+ResNet18|Places365|ROI_250_350ms|Bad_Attention_SimpleEffect: 0/17 layers.
+ResNet50|ImageNet|ROI_80_200ms|Attention: 0/49 layers.
+ResNet50|ImageNet|ROI_80_200ms|Representativeness: 0/49 layers.
+ResNet50|ImageNet|ROI_80_200ms|Attention_x_Representativeness: 0/49 layers.
+ResNet50|ImageNet|ROI_80_200ms|Bad_Attention_SimpleEffect: 0/49 layers.
+ResNet50|ImageNet|ROI_250_350ms|Attention: 0/49 layers.
+ResNet50|ImageNet|ROI_250_350ms|Representativeness: 0/49 layers.
+ResNet50|ImageNet|ROI_250_350ms|Attention_x_Representativeness: 0/49 layers.
+ResNet50|ImageNet|ROI_250_350ms|Bad_Attention_SimpleEffect: 0/49 layers.
+ResNet50|Places365|ROI_80_200ms|Attention: 0/49 layers.
+ResNet50|Places365|ROI_80_200ms|Representativeness: 0/49 layers.
+ResNet50|Places365|ROI_80_200ms|Attention_x_Representativeness: 0/49 layers.
+ResNet50|Places365|ROI_80_200ms|Bad_Attention_SimpleEffect: 0/49 layers.
+ResNet50|Places365|ROI_250_350ms|Attention: 0/49 layers.
+ResNet50|Places365|ROI_250_350ms|Representativeness: 0/49 layers.
+ResNet50|Places365|ROI_250_350ms|Attention_x_Representativeness: 0/49 layers.
+ResNet50|Places365|ROI_250_350ms|Bad_Attention_SimpleEffect: 0/49 layers.

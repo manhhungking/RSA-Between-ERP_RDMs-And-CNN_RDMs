@@ -1,0 +1,30 @@
+﻿{
+    "status":  "FROZEN_BY_SHA256_MANIFEST",
+    "frozen_date":  "2026-10-29",
+    "dataset_path":  "EEG_Reprocessed_PaperMethod_ICLabelEye0p80_2026 (sibling of the Searchlight workspace)",
+    "participants":  "S6-S39",
+    "n_participants":  34,
+    "iclabel_eye_threshold":  0.8,
+    "iclabel_muscle_threshold":  0.9,
+    "event_bin_mapping":  {
+                              "good_attended":  "1-360",
+                              "good_distracted":  "361-720",
+                              "bad_attended":  "721-1080",
+                              "bad_distracted":  "1081-1440"
+                          },
+    "accepted_trial_rule":  "ERP.ntrials.accepted \u003e 0",
+    "rsa_normalization":  "electrode-wise zscore across all accepted stimulus bins per participant and time point before condition split",
+    "scalp_channels":  "ERP channels 4-29 (26 electrodes)",
+    "time_axis_ms":  "-100:4:596",
+    "matlab":  "R2023a",
+    "iclabel_plugin":  "1.6",
+    "firfilt_plugin":  "2.8",
+    "erplab_processing":  "12.01 for EventList/BinLister/ERP creation",
+    "legacy_archive":  "RSA_Outputs/Archive_Legacy_PreEye0p80_20261029 (local, checksum-verified, gitignored)",
+    "canonical_cache_path":  "RSA_Outputs/Canonical_Eye0p80_2026/cache (local, checksum-verified, gitignored)",
+    "alexnet_imagenet_cnn_rdm_provenance":  {
+                                                "features_0":  "stored feature RDM",
+                                                "features_3_6_8_10":  "independently checkpoint-rebuilt feature RDMs from RSA_Outputs/Integrity_Audit/Full_Rebuild"
+                                            },
+    "note":  "Canonical designation is based on the finalized preprocessing decision, not statistical significance."
+}
